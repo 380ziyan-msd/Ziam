@@ -945,3 +945,61 @@ img.artimg { display: block; object-fit: cover; }
 }
 @media (prefers-reduced-motion: reduce) { .lib-mosaic, .lib-mosaic .m { animation: none !important; } }
 :root.reduce-motion .lib-mosaic, :root.reduce-motion .lib-mosaic .m { animation: none !important; }
+
+/* ============================================================
+   v4.3 — VIRAL (TikTok hooks), RECOMMENDATIONS, ZIAM ECLIPSE THEME
+   ============================================================ */
+.vr-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 10px; vertical-align: middle; background: #ff2d55; box-shadow: 0 0 0 0 rgba(255,45,85,.6); animation: vrPulse 2s infinite; }
+@keyframes vrPulse { 0% { box-shadow: 0 0 0 0 rgba(255,45,85,.55); } 70% { box-shadow: 0 0 0 9px rgba(255,45,85,0); } 100% { box-shadow: 0 0 0 0 rgba(255,45,85,0); } }
+.vs-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(-1.2px -1px 0 rgba(37,244,238,.85)) drop-shadow(1.2px 1px 0 rgba(254,44,85,.85)); }
+.viral-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 999px; color: var(--text); }
+.viral-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: inherit; font: inherit; font-size: 14.5px; }
+.viral-search input::placeholder { color: var(--text-2, rgba(255,255,255,.55)); }
+.viral-search:focus-within { box-shadow: 0 0 0 2px rgba(254,44,85,.55), 0 10px 40px rgba(254,44,85,.18); }
+.viral-search .vs-tag { font-size: 10px; font-weight: 800; letter-spacing: .12em; padding: 4px 8px; border-radius: 999px; background: linear-gradient(90deg, #25f4ee33, #fe2c5533); }
+.viral-search.inline { max-width: 460px; margin: -4px 0 16px; }
+.viral-search.big { max-width: 560px; height: 56px; margin-top: 18px; }
+.viral-search.fixed { position: absolute; z-index: 21; left: 20px; bottom: calc(18px + env(safe-area-inset-bottom)); width: 250px; opacity: 0; pointer-events: none; transform: translateY(14px); transition: opacity .45s, transform .55s var(--spring, cubic-bezier(.16,1,.3,1)); }
+@media (min-width: 1260px) {
+  body.on-home .viral-search.fixed { opacity: 1; pointer-events: auto; transform: none; }
+  body.on-home .viral-search.fixed:focus-within { width: 320px; }
+  .section .viral-search.inline:not(.big) { display: none; }
+}
+.np-open .viral-search.fixed { opacity: 0 !important; pointer-events: none !important; }
+.vr-badge { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 3px; padding: 5px 7px; border-radius: 999px; background: rgba(0,0,0,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font-size: 11px; line-height: 1; }
+.vr-badge .vs-ico { width: 13px; height: 13px; }
+.badge.vr { background: linear-gradient(90deg, #25f4ee, #fe2c55); color: #000; }
+.pl-cover.vr-cover { background: radial-gradient(120% 120% at 20% 10%, #fe2c55 0%, #3a0a1f 45%, #050507 100%); color: #fff; }
+.pl-cover.vr-cover .vs-ico { width: 46%; height: 46%; }
+.rec-sub { margin: 4px 0 0; font-size: 13px; }
+.viral-hero { position: relative; padding: 46px 0 10px; }
+.viral-hero h1 { font-size: clamp(54px, 8vw, 104px); letter-spacing: -.045em; margin: 6px 0 4px; line-height: .95;
+  background: linear-gradient(100deg, #fff 30%, #ffd1dc 55%, #c9fffd 75%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.viral-glow { position: absolute; z-index: -1; inset: -60px -20% auto auto; width: 70%; height: 360px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(254,44,85,.22), transparent), radial-gradient(closest-side at 70% 60%, rgba(37,244,238,.16), transparent); filter: blur(10px); }
+
+/* ---------- Ziam Eclipse — exclusive theme: black glass, one chrome orbit, nothing more ---------- */
+.wp-ziam-art { position: absolute; inset: 0; display: none; pointer-events: none; }
+.wp-ziam .wp-ziam-art { display: block; }
+.wp-ziam .orb { opacity: 0 !important; }
+@property --zr { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.wp-ziam-art .ring { position: absolute; left: 50%; top: 46%; width: 150vmax; height: 46vmax; border-radius: 50%; transform: translate(-50%, -50%) rotate(-14deg);
+  border: 1.2px solid transparent;
+  background: conic-gradient(from calc(200deg + var(--zr)), rgba(255,255,255,0) 0deg, rgba(255,255,255,.6) 40deg, rgba(160,165,180,.12) 110deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.3) 250deg, rgba(255,255,255,0) 330deg) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box; mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
+  -webkit-mask-composite: xor;
+  opacity: .7; animation: zSweep 38s linear infinite; }
+.wp-ziam-art .ring.r2 { width: 118vmax; height: 34vmax; top: 50%; opacity: .32; animation-duration: 56s; animation-direction: reverse; }
+.wp-ziam-art .halo { position: absolute; left: 50%; top: 44%; width: 70vmax; height: 40vmax; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(210,214,228,.09), rgba(120,124,140,.04) 55%, transparent 75%); }
+@keyframes zSweep { to { --zr: 360deg; } }
+:root[data-theme="light"] .wp-ziam-art .ring { opacity: .35; filter: invert(1); }
+.static-bg .wp-ziam-art .ring, .np-open .wp-ziam-art .ring, .reduce-motion .wp-ziam-art .ring { animation-play-state: paused; }
+.wp-opt-ziam .pv { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, #16161c, #030304 70%); display: grid; place-items: center; }
+.wp-opt-ziam .pv i { position: absolute; left: 50%; top: 50%; width: 150%; height: 48%; border-radius: 50%; transform: translate(-50%, -50%) rotate(-14deg); border: 1px solid rgba(255,255,255,.45); box-shadow: 0 0 12px rgba(255,255,255,.12); }
+.wp-opt-ziam .pv i.r2 { width: 115%; height: 34%; opacity: .4; }
+.wp-opt-ziam .pv img { position: relative; width: 34%; border-radius: 22%; box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+.wp-opt-ziam small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-top: 1px; }
+
+/* cover only: the YouTube player is hidden completely (no small video in the corner) */
+body.cover-view .yt-box:not(.tap) { opacity: 0 !important; pointer-events: none !important; visibility: visible; }

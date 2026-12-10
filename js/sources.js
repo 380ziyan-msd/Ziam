@@ -278,3 +278,94 @@ export async function topCharts(limit = 25, fresh = false) {
   try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), songs })); } catch {}
   return songs;
 }
+
+/* ============================================================
+   VIRAL — TikTok's most-used sounds (Deezer editors' "TikTok Hits" playlists, kept up to date)
+   Viral tracks play their best 30-second part (the hook) with every Sound Lab effect.
+   ============================================================ */
+const VIRAL_LISTS = {
+  fr: [1082651151, 4403076402, 7191822984], be: [1082651151, 4403076402], ch: [1082651151, 4403076402],
+  de: [8740958602, 4403076402], at: [8740958602, 4403076402], br: [1403652247, 4403076402],
+  mx: [7560269622, 4403076402], ar: [7560269622, 4403076402], co: [7560269622, 4403076402], es: [7560269622, 4403076402],
+};
+const viralIds = () => VIRAL_LISTS[COUNTRY] || [4403076402, 1082651151];
+export function mapViral(x) { return { ...mapDeezer(x), id: 'vr-' + x.id, viral: true, rank: x.rank || 0 }; }
+let viralMem = null;
+/** The current viral pool (cached 6 h). */
+export async function viralPool(fresh = false) {
+  const key = 'ziam.viral.' + COUNTRY;
+  if (!fresh && viralMem) return viralMem;
+  try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (!fresh && c && Date.now() - c.at < 6 * 3600e3 && c.songs?.length) return (viralMem = c.songs); } catch {}
+  const lists = await Promise.all(viralIds().map((id) => dz(`/playlist/${id}/tracks?limit=100`).then((d) => (d.data || []).filter((x) => x.preview && x.readable !== false).map(mapViral)).catch(() => [])));
+  const songs = interleave(lists, 160);
+  if (songs.length) { viralMem = songs; try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), songs })); } catch {} }
+  return songs.length ? songs : (viralMem || []);
+}
+export function cachedViral() { try { return JSON.parse(localStorage.getItem('ziam.viral.' + COUNTRY) || 'null')?.songs || null; } catch { return null; } }
+/** Viral search: sounds from the TikTok pool first, then only the most-played matching tracks (never the long tail). */
+export async function searchViral(q) {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  const pool = await viralPool().catch(() => []);
+  const hits = words.length ? pool.filter((t) => { const h = fold(t.title + ' ' + t.artist); return words.every((w) => h.includes(w)); }) : pool;
+  let more = [];
+  if (words.length) {
+    try {
+      const d = await dz(`/search?q=${encodeURIComponent(q)}&order=RANKING&limit=50`);
+      more = (d.data || []).filter((x) => x.preview && x.readable !== false && (x.rank || 0) >= 350000).sort((a, b) => b.rank - a.rank).map(mapViral);
+    } catch {}
+  }
+  return interleave([[...hits, ...more]], 40);
+}
+
+/* ============================================================
+   RECOMMENDATIONS — radios of the artists you play most
+   ============================================================ */
+export async function recommendFor(artists, exclude = new Set(), limit = 20) {
+  const ids = (await Promise.all(artists.slice(0, 4).map((n) => dz(`/search/artist?q=${encodeURIComponent(n)}&limit=1`).then((d) => d.data?.[0]?.id).catch(() => null)))).filter(Boolean);
+  const lists = await Promise.all(ids.map((id) => dz(`/artist/${id}/radio?limit=30`).then((d) => (d.data || []).filter((x) => x.preview && x.readable !== false).map(mapDeezer)).catch(() => [])));
+  return interleave(lists, 120).filter((t) => !exclude.has(songKey(t))).slice(0, limit);
+}
+
+/* ============================================================
+   IMPORT a Spotify / Deezer playlist or album: its songs become real Ziam songs (full length)
+   ============================================================ */
+const unJina = async (url) => {
+  const r = await fetch('https://r.jina.ai/' + url, { headers: { 'X-Return-Format': 'html' } });
+  if (!r.ok) throw new Error('read');
+  return r.text();
+};
+export async function readPlaylist(link) {
+  if (link.service === 'deezer' && /playlist|album/.test(link.kind)) {
+    const id = (link.url.match(/\/(playlist|album)\/(\d+)/) || [])[2];
+    const d = await dz(`/${link.kind}/${id}`);
+    if (d.error) throw new Error('deezer');
+    const tracks = await dz(`/${link.kind}/${id}/tracks?limit=500`).then((x) => x.data || []).catch(() => d.tracks?.data || []);
+    return { name: d.title, cover: d.picture_xl || d.cover_xl || '', songs: tracks.filter((x) => x.readable !== false).map((x) => ({ ...mapDeezer({ ...x, album: x.album || (link.kind === 'album' ? d : undefined) }), url: null, duration: x.duration || 0 })) };
+  }
+  if (link.service === 'spotify' && /playlist|album/.test(link.kind)) {
+    const id = (link.url.match(/\/(playlist|album)\/([A-Za-z0-9]+)/) || [])[2];
+    const html = await unJina(`https://open.spotify.com/embed/${link.kind}/${id}`);
+    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const e = m && JSON.parse(m[1]).props?.pageProps?.state?.data?.entity;
+    if (!e?.trackList?.length) throw new Error('spotify');
+    const cover = e.coverArt?.sources?.sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+    return {
+      name: e.name || e.title, cover,
+      songs: e.trackList.filter((x) => x.isPlayable !== false).map((x) => {
+        const sid = (x.uri || '').split(':').pop() || Math.random().toString(36).slice(2);
+        const dur = Math.round((x.duration || 0) / 1000);
+        return { id: 'sp-' + sid, kind: 'preview', title: x.title, artist: (x.subtitle || '').replace(/ /g, ' '), album: link.kind === 'album' ? (e.name || '') : '', url: null, art: cover, duration: dur, fullDuration: dur, explicit: !!x.isExplicit, source: 'Spotify', link: 'https://open.spotify.com/track/' + sid };
+      }),
+    };
+  }
+  throw new Error('unsupported');
+}
+/** Find the real album cover of an imported song (Deezer, by title + artist). */
+export async function coverFor(t) {
+  try {
+    const q = `artist:"${(t.artist || '').split(/,|&/)[0].trim()}" track:"${t.title.replace(/\s*[([].*?[)\]]/g, '').trim()}"`;
+    const d = await dz(`/search?q=${encodeURIComponent(q)}&limit=1`);
+    const x = d.data?.[0];
+    return x ? { art: x.album?.cover_xl || x.album?.cover_big || '', album: x.album?.title || '' } : null;
+  } catch { return null; }
+}

@@ -26,6 +26,12 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
 
 ## ✨ Features
 
+- **Viral on TikTok** — a separate search for TikTok's viral sounds (bottom-left of Home, and the Viral page): it plays the **hook**, the best 30 seconds of each viral song, with every Sound Lab effect. Results come from the TikTok Hits charts kept by Deezer's editors, so they differ from the normal search. Make **Viral playlists** of hooks in Library → Viral.
+- **Always full songs** — the normal search, charts, recommendations and imported playlists always play the complete song, never a short extract. No more “Play with effects” prompt.
+- **Spotify & Deezer playlists → full songs** — paste a public playlist or album link: Ziam imports every song (with its real cover) and plays them full length.
+- **Recommended for You** — picks from the radios of the artists you play and like most, right after the viral row on Home.
+- **Ziam Eclipse** — an exclusive wallpaper: deep black glass and a single chrome orbit slowly sweeping across, like the logo's ring.
+- **Cover only** — choosing “Album Cover” in Now Playing hides the video completely.
 - **Cinematic intro** — the Ziam logo blooms out of the dark, holds for a second, and the camera dives fast straight into its music note in one continuous move, white fades to grey then black, “Welcome to Ziam” rises, and **Dive in** zooms you through the button — with synthesized sound effects.
 - **Smooth everywhere** — 60 fps “Smooth” performance mode by default (heavier glass refraction available in “Max Effects”).
 - **Liquid Glass design** — every button is a translucent glass pill with a moving light reflection, a jelly “squish” when tapped, and (on Chrome/Edge) real light refraction. Individual floating dock buttons at the bottom.

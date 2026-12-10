@@ -4,12 +4,12 @@ import { readTags, guessFromName, audioDuration } from './id3.js';
 import { AudioEngine, EQ_FREQS, EQ_PRESETS, DEFAULT_SOUND, FX_PRESETS, QUALITY, HP_PRESETS } from './audio-engine.js';
 import { findFull, findMore, forgetFull, YTPlayer, searchYT, prefetchFull } from './full.js';
 import { setSfx, unlockSfx, sfxLogo, sfxDive, sfxShine, sfxEnter } from './sfx.js';
-import { SERVICES, parseLink, linkInfo, fullSongLinks, COUNTRY, searchSongs, searchArtists, searchAll, artistArt, artistPage, albumPage, topCharts, cachedCharts, sized, songKey, quickSongs, quickArtists } from './sources.js';
+import { SERVICES, parseLink, linkInfo, fullSongLinks, COUNTRY, searchSongs, searchArtists, searchAll, artistArt, artistPage, albumPage, topCharts, cachedCharts, sized, songKey, quickSongs, quickArtists, viralPool, cachedViral, searchViral, recommendFor, readPlaylist, coverFor } from './sources.js';
 import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.2.3';
+const VERSION = '4.3.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -114,6 +114,7 @@ const I = {
 const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#66d4cf', '#40c8e0', '#d1d1d6'];
 const GLASS_TINTS = ['auto', '#0a84ff', '#bf5af2', '#ff375f', '#ff9f0a', '#30d158', '#40c8e0', '#ffffff', '#000000'];
 const WALLPAPERS = {
+  'Ziam Eclipse': { dark: ['#020203', '#0a0a0e', '#020203'], light: ['#f3f3f5', '#e8e8ed', '#fafafa'] },
   Noir:     { dark: ['#000000', '#000000', '#000000'], light: ['#f5f5f7', '#f5f5f7', '#ffffff'] },
   Midnight: { dark: ['#05050c', '#160c30', '#020b16'], light: ['#f5f5f7', '#ece9f7', '#e8f1fb'] },
   Nebula:   { dark: ['#0b0221', '#2a0845', '#000000'], light: ['#f6effd', '#efe3fb', '#ffffff'] },
@@ -137,6 +138,7 @@ const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem
 const loadArr = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const S = load('ziam.settings', clone(DEFAULT_SETTINGS));
+S.fullSongs = true; // every song plays complete — never a short preview
 // v3: the heavy effects that caused lag are now opt-in
 if (!S.v3) { Object.assign(S, { v3: true, refract: false, grain: false, perf: 'smooth', fullSongs: true, sfx: true }); try { localStorage.setItem('ziam.settings', JSON.stringify(S)); } catch {} }
 // v4: better full-song matching (no karaoke / covers) — forget the old matches
@@ -177,7 +179,8 @@ const state = {
   charts: null, wallpaperUrl: null, installPrompt: null, fxPreset: null,
 };
 const remember = (t) => { if (t && (t.kind === 'preview' || t.kind === 'yt')) state.cache.set(t.id, t); return t; };
-const findTrack = (id) => state.tracks.find((t) => t.id === id) || state.cache.get(id) || state.recent.find((t) => t.id === id) || state.queue.find((t) => t.id === id);
+function snapTrack(id) { for (const p of state.playlists) { const s = p.snap?.[id]; if (s) return s; } return null; }
+const findTrack = (id) => state.tracks.find((t) => t.id === id) || state.cache.get(id) || snapTrack(id) || state.recent.find((t) => t.id === id) || state.queue.find((t) => t.id === id);
 const isLiked = (t) => !!t && state.likes.has(t.id);
 const likedTracks = () => [...state.likes].map(findTrack).filter(Boolean).reverse();
 const setList = (key, list) => { state.lists.set(key, list); list.forEach(remember); return key; };
@@ -216,6 +219,7 @@ async function applyAppearance() {
   app.classList.toggle('static-bg', !S.animatedBg);
   app.classList.toggle('no-orbs', !S.orbs);
   app.classList.toggle('no-grain', !S.grain);
+  app.classList.toggle('wp-ziam', S.wallpaper === 'Ziam Eclipse');
   const bg = S.wallpaper === 'Custom' ? S.wpCustom : (WALLPAPERS[S.wallpaper] || WALLPAPERS.Noir)[th];
   r.style.setProperty('--bg-a', bg[0]); r.style.setProperty('--bg-b', bg[1]); r.style.setProperty('--bg-c', bg[2]);
   r.style.setProperty('--wp-blur', S.wpBlur + 'px');
@@ -344,8 +348,8 @@ function showApp(entering) {
 /* ============================================================
    ROUTER
    ============================================================ */
-const VIEWS = { home: viewHome, search: viewSearch, library: viewLibrary, sound: viewSound, settings: viewSettings, playlist: viewPlaylist, liked: viewLiked, artist: viewArtist, album: viewAlbum };
-const DOCK = { home: 'home', search: 'search', library: 'library', liked: 'library', playlist: 'library', sound: 'sound', settings: 'settings', artist: 'search', album: 'search' };
+const VIEWS = { home: viewHome, viral: viewViral, search: viewSearch, library: viewLibrary, sound: viewSound, settings: viewSettings, playlist: viewPlaylist, liked: viewLiked, artist: viewArtist, album: viewAlbum };
+const DOCK = { home: 'home', viral: 'home', search: 'search', library: 'library', liked: 'library', playlist: 'library', sound: 'sound', settings: 'settings', artist: 'search', album: 'search' };
 let routeArg = '';
 function route() {
   const h = location.hash.slice(1) || 'home';
@@ -355,6 +359,7 @@ function route() {
   state.route = VIEWS[name] ? name : 'home';
   if (state.route === 'search' && routeArg) state.searchQ = routeArg;
   $$('.dock-btn').forEach((a) => a.classList.toggle('active', a.dataset.view === DOCK[state.route]));
+  document.body.classList.toggle('on-home', state.route === 'home');
   renderView();
   $('#main').scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -373,7 +378,7 @@ function afterRender(quiet) {
   }
   $$('#views [data-tilt]').forEach((el) => bindTilt(el, +el.dataset.tilt || 14));
   $$('#views [data-artist-art]').forEach(async (el) => { const u = await artistArt(el.dataset.artistArt, el.dataset.name); if (u) { el.style.backgroundImage = `url('${u}')`; el.innerHTML = ''; el.style.background = ''; el.style.backgroundImage = `url('${u}')`; el.style.backgroundSize = 'cover'; } });
-  ({ sound: bindSound, settings: bindSettings, home: loadHome, search: () => runSearchPage(state.searchQ), artist: () => loadArtist(routeArg), album: () => loadAlbum(routeArg), library: loadLibrary })[state.route]?.();
+  ({ sound: bindSound, settings: bindSettings, home: loadHome, viral: () => loadViral(routeArg), search: () => runSearchPage(state.searchQ), artist: () => loadArtist(routeArg), album: () => loadAlbum(routeArg), library: loadLibrary })[state.route]?.();
   markPlaying();
 }
 
@@ -394,7 +399,7 @@ function albumTile(al) {
     <div class="t1">${esc(al.title)}</div><div class="t2">${esc(al.year ? al.year + ' · ' : '')}${esc(al.artist)}</div></a>`;
 }
 function trackRow(t, i, listKey, extra = '') {
-  const badge = t.kind === 'preview' && !S.fullSongs ? '<span class="badge">PREVIEW</span>' : t.kind === 'file' ? '<span class="badge">FILE</span>' : t.kind === 'yt' ? '<span class="badge">YT MUSIC</span>' : '';
+  const badge = t.viral ? '<span class="badge vr">VIRAL</span>' : t.kind === 'file' ? '<span class="badge">FILE</span>' : t.kind === 'yt' ? '<span class="badge">YT MUSIC</span>' : '';
   return `<div class="trk" style="--i:${Math.min(i, 30)}" data-play="${esc(t.id)}" data-list="${esc(listKey)}">
     <div class="n" data-n="${i + 1}">${i + 1}</div>
     <div class="a">${artHTML(t, 120)}</div>
@@ -463,6 +468,17 @@ function viewHome() {
   </section>
 
   <section class="section reveal">
+    <div class="section-head"><h2><span class="vr-dot"></span>Viral on TikTok</h2><a class="link" href="#viral">See all</a></div>
+    <form class="viral-search inline lg-panel" data-viral-form>${VS_ICON}<input name="q" placeholder="Search viral TikTok sounds" autocomplete="off" aria-label="Search viral TikTok sounds"></form>
+    <div id="viral-row">${skeletonRow(7)}</div>
+  </section>
+
+  <section class="section reveal" id="rec-sec" ${seedArtists().length ? '' : 'hidden'}>
+    <div class="section-head"><div><h2>Recommended for You</h2><p class="lede rec-sub" id="rec-sub" data-notr></p></div><button class="link" data-home="recs">Play All</button></div>
+    <div id="rec-row">${skeletonRow(7)}</div>
+  </section>
+
+  <section class="section reveal">
     <div class="section-head"><h2>Top Charts · ${esc(COUNTRY.toUpperCase())}</h2><button class="link" data-home="charts">Play All</button></div>
     <div id="charts-row">${skeletonRow(7)}</div>
   </section>
@@ -474,7 +490,7 @@ function viewHome() {
     <div class="section-head"><h2>Your Music</h2><a class="link" href="#library">Library</a></div>
     <div class="grid">
       <a class="lg-panel src-card lg" href="#liked"><div class="src-logo liked-cover">${I.heartFill}</div><div class="meta"><b>Liked Songs</b><small>${songs(state.likes.size)}</small></div></a>
-      ${state.playlists.map((p) => `<a class="lg-panel src-card lg" href="#playlist/${esc(p.id)}"><div class="src-logo" style="background:${gradientFor(p.name)}">${I.list}</div><div class="meta"><b>${esc(p.name)}</b><small>${songs(p.trackIds.length)}</small></div></a>`).join('')}
+      ${state.playlists.filter((p) => !p.viral).map((p) => `<a class="lg-panel src-card lg" href="#playlist/${esc(p.id)}"><div class="src-logo" style="background:${gradientFor(p.name)}">${I.list}</div><div class="meta"><b>${esc(p.name)}</b><small>${songs(p.trackIds.length)}</small></div></a>`).join('')}
       ${state.linked.map((l) => `<button class="lg-panel src-card lg" data-linked="${esc(l.id)}">${svcBadge(l.service)}<div class="meta"><b>${esc(l.title)}</b><small>${esc(SERVICES[l.service]?.name || 'Link')}</small></div></button>`).join('')}
       <button class="lg-panel src-card lg" data-home="newpl"><div class="src-logo" style="background:rgba(255,255,255,.1);color:var(--accent)">${I.plus}</div><div class="meta"><b>New Playlist</b><small>Create your own</small></div></button>
     </div>
@@ -491,6 +507,7 @@ function viewHome() {
   </section>`;
 }
 async function loadHome() {
+  loadViralRow(); loadRecs();
   const box = $('#charts-row'); if (!box) return;
   const draw = (list) => {
     const b = $('#charts-row'); if (!b) return;
@@ -509,6 +526,119 @@ async function loadHome() {
   } catch {
     box.innerHTML = '<p class="lede">Connect to the internet to see the charts.</p>';
   }
+}
+
+const VS_ICON = '<svg class="vs-ico" viewBox="0 0 24 24"><path d="M14 3v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.6 2.6 2.4 4.2 5 4.4"/></svg>';
+const plTile = (p) => { const ts = p.trackIds.map(findTrack).filter(Boolean); const a = ts.find(artUrl);
+  const cov = p.cover && !p.viral ? `<div class="artimg" style="background-image:url('${esc(p.cover)}')"></div>` : a ? artHTML(a) : `<div class="pl-cover ${p.viral ? 'vr-cover' : ''}" style="${p.viral ? '' : `background:${gradientFor(p.name)}`}">${p.viral ? VS_ICON : I.list}</div>`;
+  return `<a class="tile" href="#playlist/${esc(p.id)}"><div class="art">${cov}</div><div class="t1">${esc(p.name)}</div><div class="t2">${p.viral ? 'Viral · ' : p.source === 'spotify' ? 'Spotify · ' : ''}${songs(p.trackIds.length)}</div></a>`; };
+
+/* ---------- Viral on TikTok (home row) ---------- */
+async function loadViralRow() {
+  let shown = '';
+  const draw = (list) => {
+    const b = $('#viral-row'); if (!b || !list?.length) return;
+    const l = list.slice(0, 24); const sig = l.map((t) => t.id).join();
+    if (sig === shown) return; shown = sig;
+    setList('viral-home', l);
+    b.innerHTML = `<div class="row-scroll">${l.map((t, i) => tile(t, 'viral-home', `<span class="vr-badge">${i < 3 ? '🔥' : ''}${VS_ICON}</span>`)).join('')}</div>`;
+    markPlaying();
+  };
+  draw(cachedViral());
+  try { draw(await viralPool()); } catch {}
+  if (!shown) { const b = $('#viral-row'); if (b) b.innerHTML = '<p class="lede">Connect to the internet to see what’s viral.</p>'; }
+}
+/* ---------- Recommended for you (from what you play and like) ---------- */
+function seedArtists() {
+  const score = new Map();
+  const add = (t, w) => {
+    if (!t || t.viral || !t.artist) return;
+    const a = t.artist.split(/,|&| feat\.? | ft\.? | x /i)[0].trim();
+    if (!a || /unknown/i.test(a)) return;
+    score.set(a, (score.get(a) || 0) + w);
+  };
+  state.recent.forEach((t, i) => add(t, 3 - Math.min(2, i / 8)));
+  likedTracks().slice(0, 40).forEach((t) => add(t, 2));
+  return [...score.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 4);
+}
+let recCache = null;
+async function loadRecs() {
+  const sec = $('#rec-sec'); if (!sec) return;
+  const seeds = seedArtists();
+  if (!seeds.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const key = seeds.join('|');
+  const draw = (l) => {
+    const b = $('#rec-row'); if (!b) return;
+    setList('recs', l);
+    b.innerHTML = `<div class="row-scroll">${l.map((t) => tile(t, 'recs')).join('')}</div>`;
+    const sub = $('#rec-sub'); if (sub) sub.textContent = (getLang() === 'fr' ? 'Parce que tu écoutes ' : 'Because you listen to ') + seeds.slice(0, 3).join(', ');
+    markPlaying(); warmFull(l, 3);
+  };
+  if (!recCache) { try { recCache = JSON.parse(localStorage.getItem('ziam.recs') || 'null'); } catch {} }
+  if (recCache?.key === key && recCache.list?.length && Date.now() - recCache.at < 12 * 3600e3) { draw(recCache.list); return; }
+  if (recCache?.list?.length) draw(recCache.list); // old picks while the new ones load
+  const exclude = new Set([...state.recent, ...likedTracks()].map(songKey));
+  const list = await recommendFor(seeds, exclude, 24).catch(() => []);
+  if (!list.length) { if (!recCache?.list?.length) sec.hidden = true; return; }
+  recCache = { key, list, at: Date.now() }; store('ziam.recs', recCache);
+  if (state.route === 'home') draw(list);
+}
+/* ---------- Viral page ---------- */
+function viewViral(q) {
+  return `<section class="viral-hero reveal">
+    <div class="viral-glow" aria-hidden="true"></div>
+    <div class="hero-eyebrow"><span class="vr-dot"></span>TikTok · Viral Sounds</div>
+    <h1>Viral</h1>
+    <p class="lede">The best part of every song blowing up on TikTok — the hook, ready to replay. Different from the normal search: only viral sounds.</p>
+    <form class="viral-search inline big lg-panel" data-viral-form>${VS_ICON}<input name="q" value="${esc(q || '')}" placeholder="Search viral TikTok sounds" autocomplete="off" aria-label="Search viral TikTok sounds"></form>
+  </section>
+  <section class="section">
+    <div class="section-head"><h2>${q ? 'Viral results' : 'Trending on TikTok'}</h2><div style="display:flex;gap:14px"><button class="link" data-new-viral>New Viral Playlist</button><button class="link" data-play-list="viral">Play All</button></div></div>
+    <div id="viral-list"><div class="gs-empty"><span class="spinner"></span></div></div>
+  </section>`;
+}
+async function loadViral(q) {
+  let list = [];
+  try { list = q ? await searchViral(q) : await viralPool(); } catch {}
+  const box = $('#viral-list'); if (!box || state.route !== 'viral') return;
+  box.innerHTML = list.length ? tracksHTML(list.slice(0, 60), 'viral') : emptyState(VS_ICON, 'No viral sound found', 'This one isn’t trending on TikTok — try another song or artist, or use the normal search for the full song.');
+  markPlaying();
+}
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest?.('[data-viral-form]'); if (!f) return;
+  e.preventDefault();
+  const q = (f.q?.value || '').trim();
+  f.q?.blur();
+  const h = '#viral' + (q ? '/' + encodeURIComponent(q) : '');
+  if (location.hash === h) route(); else location.hash = h;
+});
+/* ---------- Spotify / Deezer playlist import (full songs) ---------- */
+async function importPlaylist(l, linkedId) {
+  const svc = SERVICES[l.service]?.name || 'playlist';
+  toast(`Importing from ${svc}…`, 2500);
+  let d;
+  try { d = await readPlaylist(l); } catch { toast('Couldn’t read this playlist — make sure it’s public', 3600); return false; }
+  if (!d.songs?.length) { toast('This playlist is empty'); return false; }
+  const snap = {}; for (const t of d.songs) snap[t.id] = t;
+  const p = { id: uid(), name: d.name || 'Imported Playlist', trackIds: d.songs.map((t) => t.id), createdAt: Date.now(), snap, cover: d.cover, source: l.service, srcUrl: l.url };
+  state.playlists.push(p); await db.put('playlists', p);
+  if (linkedId) { await db.del('linked', linkedId).catch(() => {}); state.linked = state.linked.filter((x) => x.id !== linkedId); }
+  toast(`“${p.name}” imported · ${songs(d.songs.length)} · full length`, 3200);
+  location.hash = '#playlist/' + p.id;
+  warmFull(d.songs, 3);
+  if (l.service === 'spotify') fixCovers(p);
+  return true;
+}
+/** Imported Spotify songs only know the playlist cover — fetch each song's real album art. */
+async function fixCovers(p) {
+  const ids = p.trackIds.filter((id) => p.snap?.[id] && (!p.snap[id].art || p.snap[id].art === p.cover));
+  let i = 0, changed = 0;
+  const worker = async () => { while (i < ids.length) { const t = p.snap[ids[i++]]; const c = await coverFor(t); if (c?.art) { t.art = c.art; if (!t.album) t.album = c.album; changed++; } } };
+  await Promise.all([worker(), worker()]);
+  if (!changed) return;
+  await db.put('playlists', p);
+  if (state.route === 'playlist' && routeArg === p.id) rerender();
 }
 
 /* ============================================================
@@ -792,10 +922,16 @@ function libBody(tab) {
   if (tab === 'playlists') {
     body = `<div class="tile-grid">
       <a class="tile" href="#liked"><div class="art"><div class="pl-cover liked-cover">${I.heartFill}</div></div><div class="t1">Liked Songs</div><div class="t2">${songs(state.likes.size)}</div></a>
-      ${state.playlists.map((p) => { const ts = p.trackIds.map(findTrack).filter(Boolean); const a = ts.find(artUrl);
-        return `<a class="tile" href="#playlist/${esc(p.id)}"><div class="art">${a ? artHTML(a) : `<div class="pl-cover" style="background:${gradientFor(p.name)}">${I.list}</div>`}</div><div class="t1">${esc(p.name)}</div><div class="t2">${songs(p.trackIds.length)}</div></a>`; }).join('')}
+      ${state.playlists.filter((p) => !p.viral).map(plTile).join('')}
       ${state.linked.map((l) => `<button class="tile" data-linked="${esc(l.id)}"><div class="art">${l.thumb ? `<div class="artimg" style="background-image:url('${esc(l.thumb)}')"></div>` : `<div class="pl-cover" style="background:${SERVICES[l.service]?.color}"><b style="font-size:40px">${SERVICES[l.service]?.glyph}</b></div>`}</div><div class="t1">${esc(l.title)}</div><div class="t2">${esc(SERVICES[l.service]?.name)}</div></button>`).join('')}
       <button class="tile" data-home="newpl"><div class="art lg-panel"><div class="pl-cover" style="color:var(--accent)">${I.plus}</div></div><div class="t1">New Playlist</div><div class="t2">Create</div></button>
+    </div>`;
+  } else if (tab === 'viral') {
+    const vl = state.playlists.filter((p) => p.viral);
+    body = `<p class="lede" style="margin:0 0 16px">Playlists of TikTok hooks — the best part of each viral song.</p><div class="tile-grid">
+      ${vl.map(plTile).join('')}
+      <button class="tile" data-new-viral><div class="art lg-panel"><div class="pl-cover vr-cover">${I.plus}</div></div><div class="t1">New Viral Playlist</div><div class="t2">TikTok hooks</div></button>
+      <a class="tile" href="#viral"><div class="art"><div class="pl-cover vr-cover">${VS_ICON}</div></div><div class="t1">Viral Sounds</div><div class="t2">Find TikTok hooks</div></a>
     </div>`;
   } else if (tab === 'songs') {
     body = all.length ? `<div class="toolbar"><div style="display:flex;gap:8px"><button class="btn primary lg sm" data-play-list="lib">${I.play} Play</button><button class="btn lg sm" data-shuffle-list="lib">${I.shuffle} Shuffle</button></div><span class="lede" style="margin:0">${songs(all.length)}</span></div>${tracksHTML(all, 'lib')}`
@@ -826,7 +962,7 @@ function viewLibrary() {
     <div class="lib-hero-txt">
       <div class="hero-eyebrow">Your Library</div>
       <h1>Library</h1>
-      <p><span>${songs(all.length)}</span> · <span>${state.playlists.length} playlist${state.playlists.length === 1 ? '' : 's'}</span>${total ? ` · <span>${fmtLong(total)}</span>` : ''}</p>
+      <p><span>${songs(all.length)}</span> · <span>${state.playlists.filter((p) => !p.viral).length} playlist${state.playlists.filter((p) => !p.viral).length === 1 ? '' : 's'}</span>${total ? ` · <span>${fmtLong(total)}</span>` : ''}</p>
       <div class="hero-actions">
         <button class="btn primary lg" data-play-list="${playKey}">${I.play} Play</button>
         <button class="btn lg" data-shuffle-list="${playKey}">${I.shuffle} Shuffle</button>
@@ -843,7 +979,7 @@ function viewLibrary() {
         ${stack.length ? `<div class="stack">${stack.map((t) => `<div class="c" style="background-image:url('${esc(sized(artUrl(t), 200))}')"></div>`).join('')}</div>` : ''}
         <b>Liked Songs</b><small>${songs(liked.length)}</small>
       </a>
-      ${state.playlists.slice(0, 7).map((p) => { const ts = p.trackIds.map(findTrack).filter(Boolean); const a = ts.find(artUrl);
+      ${state.playlists.filter((p) => !p.viral).slice(0, 7).map((p) => { const ts = p.trackIds.map(findTrack).filter(Boolean); const a = ts.find(artUrl);
         return `<a class="tile lib-pl" href="#playlist/${esc(p.id)}"><div class="art">${a ? artHTML(a) : `<div class="pl-cover" style="background:${gradientFor(p.name)}">${I.list}</div>`}</div><div class="t1">${esc(p.name)}</div><div class="t2">${songs(p.trackIds.length)}</div></a>`; }).join('')}
       <button class="tile lib-pl" data-home="newpl"><div class="art lg-panel"><div class="pl-cover" style="color:var(--accent)">${I.plus}</div></div><div class="t1">New Playlist</div><div class="t2">Create your own</div></button>
     </div>
@@ -853,7 +989,7 @@ function viewLibrary() {
     <div class="row-scroll">${recent.map((t) => tile(t, 'recent')).join('')}</div></section>` : ''}
 
   <section class="section reveal">
-    <div class="toolbar"><div class="seg lg-panel" id="lib-seg">${['songs', 'playlists', 'artists', 'albums'].map((t) => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+    <div class="toolbar"><div class="seg lg-panel" id="lib-seg">${['songs', 'playlists', 'viral', 'artists', 'albums'].map((t) => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t === 'viral' ? 'Viral' : t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
     <div id="lib-body">${libBody(tab)}</div>
   </section>`;
 }
@@ -881,11 +1017,11 @@ function viewPlaylist(id) {
   if (!p) return emptyState(I.list, 'Playlist not found', '', '<a class="btn lg" href="#library">Back to Library</a>');
   const ts = p.trackIds.map(findTrack).filter(Boolean);
   const arts = ts.filter(artUrl).slice(0, 4);
-  const html = arts.length >= 4 ? `<div style="display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%">${arts.map((t) => artHTML(t)).join('')}</div>` : arts.length ? artHTML(arts[0]) : `<div class="pl-cover" style="background:${gradientFor(p.name)}">${I.list}</div>`;
+  const html = p.cover && !p.viral ? `<div class="artimg" style="background-image:url('${esc(p.cover)}')"></div>` : arts.length >= 4 ? `<div style="display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%">${arts.map((t) => artHTML(t)).join('')}</div>` : arts.length ? artHTML(arts[0]) : `<div class="pl-cover" style="background:${gradientFor(p.name)}">${I.list}</div>`;
   const key = 'pl:' + p.id;
-  return collectionHeader('Playlist', p.name, `${songs(ts.length)} · ${fmtTime(ts.reduce((a, t) => a + (t.fullDuration || t.duration || 0), 0))}`, { bg: artUrl(arts[0]), grad: gradientFor(p.name), html }, key,
+  return collectionHeader(p.viral ? 'Viral Playlist' : p.source === 'spotify' ? 'From Spotify · Full songs' : p.source === 'deezer' ? 'From Deezer · Full songs' : 'Playlist', p.name, `${songs(ts.length)} · ${fmtTime(ts.reduce((a, t) => a + (t.fullDuration || t.duration || 0), 0))}`, { bg: artUrl(arts[0]), grad: gradientFor(p.name), html }, key,
     `<button class="btn lg" data-pl-rename="${esc(p.id)}">${I.edit}</button><button class="btn lg danger" data-pl-delete="${esc(p.id)}">${I.trash}</button>`)
-    + `<section class="section">${ts.length ? tracksHTML(ts, key, key) : emptyState(I.note, 'This playlist is empty', 'Use the ••• menu on any song to add it here.', `<button class="btn primary lg" data-home="search">${I.search} Find Music</button>`)}</section>`;
+    + `<section class="section">${ts.length ? tracksHTML(ts, key, key) : p.viral ? emptyState(VS_ICON, 'No viral sounds yet', 'Use the ••• menu on any viral sound to add it here.', `<a class="btn primary lg" href="#viral">${I.search} Find Viral Sounds</a>`) : emptyState(I.note, 'This playlist is empty', 'Use the ••• menu on any song to add it here.', `<button class="btn primary lg" data-home="search">${I.search} Find Music</button>`)}</section>`;
 }
 
 /* ============================================================
@@ -911,7 +1047,7 @@ function viewSound() {
     </div>
     <div class="card span-12 reveal">
       <h3><span class="t"><i style="background:linear-gradient(135deg,#30d158,#0a84ff)">${I.sparkle}</i>Audio Quality</span></h3>
-      <p class="sub">From lowest to highest. Applies to previews and your own files${state.mode === 'full' ? ' — full songs stream at YouTube’s own quality' : ''}.</p>
+      <p class="sub">From lowest to highest. Applies to your own files and Viral sounds${state.mode === 'full' ? ' — full songs stream at YouTube’s own quality' : ''}.</p>
       <div class="q-ladder" id="q-ladder">${QUALITY.map((q, i) => `<button class="q-step lg-panel lg ${s.quality === q.id ? 'on' : ''}" data-quality="${q.id}" style="--i:${i}"><span class="q-bars">${[0, 1, 2, 3, 4].map((k) => `<i class="${k <= i ? 'f' : ''}"></i>`).join('')}</span><b>${q.name}</b><small>${q.desc}</small></button>`).join('')}</div>
       <p class="sub" style="margin:12px 0 0">True lossless needs lossless files — import FLAC, WAV or ALAC.</p>
     </div>
@@ -969,7 +1105,7 @@ function bindSound() {
   const v = $('#view-sound');
   const status = () => {
     const el = $('#fx-status'); if (!el) return;
-    el.textContent = state.mode === 'full' ? 'Full songs play through YouTube’s sealed player — effects apply to previews and your files. Tap “Full Song” in Now Playing to switch.' : !engine.s.enabled ? 'Bypassed — you hear the original audio' : engine.active === engine.raw ? 'This stream blocks processing — effects paused for it' : engine.ctx ? 'Active' : 'Activates when playback starts';
+    el.textContent = state.mode === 'full' ? 'Full song · volume and speed change live — YouTube keeps the rest of its sound sealed. Bass and effects shape your own files and Viral sounds.' : !engine.s.enabled ? 'Bypassed — you hear the original audio' : engine.active === engine.raw ? 'This stream blocks processing — effects paused for it' : engine.ctx ? 'Active' : 'Activates when playback starts';
     if (engine.ctx && engine.ctx.audioWorklet === undefined) $('#pitch-note').textContent = 'Key change needs HTTPS — use Vinyl Mode here.';
   };
   status();
@@ -1031,11 +1167,15 @@ function showHud() {
 }
 /** The YouTube player's audio can't be processed — say so plainly where it matters. */
 function fxLockHTML() {
+  return '';
+  // eslint-disable-next-line no-unreachable
   if (state.mode !== 'full' || !state.current) return '';
   const canSwitch = state.current.kind === 'preview';
   return `<div class="fx-lock lg-panel reveal"><div class="fx-lock-ico">🔒</div><div><b>Effects can’t reach this song right now</b><small>“${esc(state.current.title)}” plays full-length inside YouTube’s official player, and its sound is sealed — no app can boost its bass, change its volume past 100% or remove its vocals. ${canSwitch ? 'Switch to the effects version (30-second preview) or import your own file to hear every effect.' : 'Import your own file of this song to hear every effect on the whole song.'}</small></div>${canSwitch ? `<button class="btn primary lg sm" data-fx-switch>${I.sliders} Play with effects</button>` : `<button class="btn lg sm" data-home="import">${I.import} Import</button>`}</div>`;
 }
 function needFx(what) {
+  return true; // settings always apply straight away — no prompt, never a short preview
+  // eslint-disable-next-line no-unreachable
   if (state.mode !== 'full') return true;
   const t = state.current;
   if (t?.kind === 'preview') confirmSheet(`${what} needs the effects version`, 'Full songs play inside YouTube’s official player and their sound is sealed — no app can change it. Play this song’s 30-second preview with every effect instead? (Your own imported files get effects on the whole song.)', 'Play with effects', () => toggleSongMode());
@@ -1074,7 +1214,7 @@ window.addEventListener('resize', () => drawEQ());
 function applyFxPreset(name, silent) {
   const p = { ...FX_PRESETS.Studio, ...FX_PRESETS[name] };
   if (p.eqPreset && EQ_PRESETS[p.eqPreset]) p.eq = [...EQ_PRESETS[p.eqPreset]];
-  engine.apply({ ...p, enabled: true }); saveSound();
+  engine.apply({ ...p, enabled: true }); saveSound(); applySpeedToYT();
   state.fxPreset = name === 'Studio' ? null : name;
   $$('[data-fx-preset]').forEach((b) => b.classList.toggle('on', b.dataset.fxPreset === state.fxPreset));
   syncQuickChips();
@@ -1097,7 +1237,9 @@ function viewSettings() {
     <div class="card group reveal">
       <h3>${I.image} Wallpaper</h3>
       <div class="wp-grid">
-        ${Object.entries(WALLPAPERS).map(([k, v]) => wpOpt(k, `background:linear-gradient(150deg, ${v[th].join(',')})`)).join('')}
+        ${Object.entries(WALLPAPERS).map(([k, v]) => k === 'Ziam Eclipse'
+          ? `<button class="wp-opt wp-opt-ziam ${S.wallpaper === k ? 'on' : ''}" data-wp="${k}"><div class="pv"><i class="r1"></i><i class="r2"></i><img src="icons/icon-192.png" alt=""></div><span>Ziam Eclipse</span><small>Exclusive</small></button>`
+          : wpOpt(k, `background:linear-gradient(150deg, ${v[th].join(',')})`)).join('')}
         <button class="wp-opt ${S.wallpaper === 'Custom' ? 'on' : ''}" data-wp="Custom"><div class="pv" style="background:linear-gradient(150deg, ${S.wpCustom.join(',')})">${I.palette}</div>Custom Colors</button>
         <button class="wp-opt ${S.wallpaper === 'Album Art' ? 'on' : ''}" data-wp="Album Art"><div class="pv" style="background:${artUrl(state.current) ? `center/cover url('${esc(artUrl(state.current))}')` : 'linear-gradient(135deg,#ff375f,#5e5ce6)'}">${I.disc}</div>Album Art</button>
         <button class="wp-opt ${S.wallpaper === 'Photo' ? 'on' : ''}" data-wp="Photo"><div class="pv" style="background:${state.wallpaperUrl ? `center/cover url('${state.wallpaperUrl}')` : 'rgba(255,255,255,.08)'}">${I.image}</div>Your Photo</button>
@@ -1137,7 +1279,6 @@ function viewSettings() {
 
     <div class="card group reveal">
       <h3>${I.headphones} Playback & Lyrics</h3>
-      ${row('Full-Length Songs', 'Play complete songs through YouTube’s official player. Effects work on previews and your files.', sSwitch('fullSongs'))}
       ${row('Now Playing Shows', 'For full songs: the music video, or the album cover (the video then stays small in a corner)', `<div class="seg lg-panel" data-seg="npView">${[['video', 'Video'], ['cover', 'Album Cover']].map(([v, n]) => `<button data-v="${v}" class="${S.npView === v ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
       ${row('YouTube API Key', 'Optional — makes finding full songs faster and more reliable (free at console.cloud.google.com)', `<input class="field" style="width:220px;padding:9px 14px" data-text="ytKey" value="${esc(S.ytKey)}" placeholder="AIza…" autocomplete="off" spellcheck="false">`)}
       ${row('Audio Quality', 'Low → Lossless', `<a class="btn lg sm" href="#sound">${esc(QUALITY.find((q) => q.id === engine.s.quality)?.name || 'High')}</a>`)}
@@ -1270,6 +1411,7 @@ async function addLink(raw) {
     await db.put('tracks', t); state.tracks.push(t); toast('Added to your library'); rerender(); return;
   }
   if (l.service === 'web') { toast('This link isn’t a supported music service'); return; }
+  if ((l.service === 'spotify' || l.service === 'deezer') && /playlist|album/.test(l.kind)) { if (await importPlaylist(l)) return; }
   if (state.linked.some((x) => x.url === l.url)) { toast('Already added'); return; }
   const item = { id: uid(), ...l, title: `${SERVICES[l.service].name} ${l.kind[0].toUpperCase() + l.kind.slice(1)}`, addedAt: Date.now() };
   state.linked.push(item); await db.put('linked', item);
@@ -1280,6 +1422,7 @@ async function addLink(raw) {
 }
 function openLinked(id) {
   const l = state.linked.find((x) => x.id === id); if (!l) return;
+  if ((l.service === 'spotify' || l.service === 'deezer') && /playlist|album/.test(l.kind)) { importPlaylist(l, l.id); return; }
   const svc = SERVICES[l.service];
   if (!l.embed) { window.open(l.url, '_blank', 'noopener'); return; }
   if (!player.paused) player.pause();
@@ -1363,21 +1506,22 @@ function syncLikeButtons() {
   $$('[data-like]').forEach((b) => b.classList.toggle('liked', state.likes.has(b.dataset.like)));
 }
 function addToPlaylistSheet(t) {
-  const sh = openSheet(`<h2>Add to Playlist</h2><p>${esc(t.title)}</p><div class="stack">
-    ${state.playlists.map((p) => `<button class="linked-item" data-pick="${esc(p.id)}"><div class="src-logo" style="background:${gradientFor(p.name)}">${I.list}</div><div class="meta"><b>${esc(p.name)}</b><small>${songs(p.trackIds.length)}</small></div></button>`).join('')}
-    <button class="linked-item" data-pick="__new"><div class="src-logo lg-panel" style="color:var(--accent)">${I.plus}</div><div class="meta"><b>New Playlist…</b></div></button></div>
+  const isV = !!t.viral, lists = state.playlists.filter((p) => !!p.viral === isV);
+  const sh = openSheet(`<h2>${isV ? 'Add to Viral Playlist' : 'Add to Playlist'}</h2><p>${esc(t.title)}</p><div class="stack">
+    ${lists.map((p) => `<button class="linked-item" data-pick="${esc(p.id)}"><div class="src-logo" style="background:${gradientFor(p.name)}">${I.list}</div><div class="meta"><b>${esc(p.name)}</b><small>${songs(p.trackIds.length)}</small></div></button>`).join('')}
+    <button class="linked-item" data-pick="__new"><div class="src-logo lg-panel" style="color:var(--accent)">${I.plus}</div><div class="meta"><b>${isV ? 'New Viral Playlist…' : 'New Playlist…'}</b></div></button></div>
     <div class="actions"><button class="btn lg" data-close-sheet>Cancel</button></div>`);
   sh.onclick = async (e) => {
     const b = e.target.closest('[data-pick]'); if (!b) return;
-    const keep = async (p) => { await saveToLibrary(t); if (!p.trackIds.includes(t.id)) p.trackIds.push(t.id); await db.put('playlists', p); toast(`Added to ${p.name}`); if (state.route === 'playlist') rerender(); };
+    const keep = async (p) => { if (p.viral || p.snap) { p.snap ||= {}; p.snap[t.id] = (({ blob, artBlob, _corsFailed, ...r }) => r)(t); } else await saveToLibrary(t); if (!p.trackIds.includes(t.id)) p.trackIds.push(t.id); await db.put('playlists', p); toast(`Added to ${p.name}`); if (state.route === 'playlist') rerender(); };
     closeSheet();
-    if (b.dataset.pick === '__new') setTimeout(() => newPlaylist(keep), 350);
+    if (b.dataset.pick === '__new') setTimeout(() => newPlaylist(keep, isV), 350);
     else await keep(state.playlists.find((p) => p.id === b.dataset.pick));
   };
 }
-function newPlaylist(cb) {
-  promptSheet('New Playlist', 'Give your playlist a name.', 'My Playlist', async (name) => {
-    const p = { id: uid(), name, trackIds: [], createdAt: Date.now() };
+function newPlaylist(cb, viral = false) {
+  promptSheet(viral ? 'New Viral Playlist' : 'New Playlist', viral ? 'TikTok hooks — the best part of each song.' : 'Give your playlist a name.', viral ? 'My Viral Sounds' : 'My Playlist', async (name) => {
+    const p = { id: uid(), name, trackIds: [], createdAt: Date.now(), ...(viral ? { viral: true, snap: {} } : {}) };
     state.playlists.push(p); await db.put('playlists', p);
     if (cb) cb(p); else location.hash = '#playlist/' + p.id;
     toast(`“${name}” created`);
@@ -1443,7 +1587,7 @@ function setQueue(list, index, autoplay = true) {
 }
 function insertNext(t) { if (!state.queue.length) { setQueue([t], 0); return; } state.queue.splice(state.qi + 1, 0, t); renderQueue(); }
 let loadToken = 0;
-const wantsFull = (t) => !!t && (t.kind === 'yt' || (t.kind === 'preview' && S.fullSongs && !t._preview));
+const wantsFull = (t) => !!t && !t.viral && (t.kind === 'yt' || t.kind === 'preview');
 /** Apple results first (they have previews for the Sound Lab), then YouTube Music songs Apple doesn't have. */
 const fold = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function relevance(t, q) {
@@ -1511,11 +1655,16 @@ async function playCurrent(autoplay = true) {
   if (state.mode === 'full') {
     const ok = await playFullVersion(t, tok, autoplay);
     if (tok !== loadToken) return;
-    if (!ok && t.kind === 'yt') {
-      state.mode = 'fx'; placeYT(); updateNowPlaying(); document.body.classList.remove('loading-track');
-      toast('This song is only playable on YouTube Music — use ••• → Open', 4000); updateBadge(); return;
+    if (!ok) {
+      // never fall back to a short extract: skip to the next song instead
+      state.mode = 'fx'; placeYT(); updateNowPlaying(); document.body.classList.remove('loading-track'); updateBadge();
+      state.failRun = (state.failRun || 0) + 1;
+      const more = state.qi < state.queue.length - 1 && state.failRun <= 3;
+      toast(state.failRun > 3 ? 'Full songs can’t be reached right now — check your connection' : `Full version of “${t.title}” not found${more ? ' — next song' : ''}`, 3200);
+      if (more) setTimeout(() => { if (tok === loadToken) next(); }, 700);
+      return;
     }
-    if (!ok) { state.mode = 'fx'; placeYT(); updateNowPlaying(); toast('Full version not found — playing the preview'); await playFx(t, tok, autoplay); }
+    state.failRun = 0;
   } else await playFx(t, tok, autoplay);
   if (tok !== loadToken) return;
   document.body.classList.remove('loading-track');
@@ -1534,9 +1683,9 @@ const prefetchHover = debounce((id) => { const t = findTrack(id); if (wantsFull(
 document.addEventListener('pointerover', (e) => { const r = e.target.closest?.('[data-play]'); if (r) prefetchHover(r.dataset.play); }, { passive: true });
 function updateBadge() {
   const t = state.current;
-  $('#np-badge').textContent = !t ? '' : state.mode === 'full' ? 'Full Song' : t._corsFailed ? 'No FX' : t.kind === 'preview' ? '30s Preview · FX' : '';
+  $('#np-badge').textContent = !t ? '' : state.mode === 'full' ? 'Full Song' : t.viral ? 'Viral · TikTok hook' : t._corsFailed ? 'No FX' : '';
   const m = $('#np-mode');
-  if (m) { m.hidden = !(t && t.kind === 'preview'); m.classList.toggle('on', state.mode === 'full'); m.querySelector('span').textContent = state.mode === 'full' ? 'Full Song' : 'Preview + FX'; }
+  if (m) { m.hidden = true; m.classList.toggle('on', state.mode === 'full'); m.querySelector('span').textContent = state.mode === 'full' ? 'Full Song' : 'Preview + FX'; }
   document.body.classList.toggle('full-mode', state.mode === 'full');
   const v = $('#np-view');
   if (v) { v.hidden = state.mode !== 'full'; v.querySelector('span').textContent = S.npView === 'cover' ? 'Album Cover' : 'Video'; v.classList.toggle('on', S.npView !== 'cover'); }
@@ -1544,7 +1693,7 @@ function updateBadge() {
 }
 function toggleNpView() {
   S.npView = S.npView === 'cover' ? 'video' : 'cover'; saveSettings(); updateBadge(); placeYT();
-  toast(S.npView === 'cover' ? 'Album cover — the video stays small in the corner (YouTube requires it to be visible)' : 'Video', 2600);
+  toast(S.npView === 'cover' ? 'Album cover only' : 'Video', 1600);
 }
 function applySpeedToYT() { yt.setRate(engine.s.enabled ? engine.s.speed : 1); yt.volume = engine.s.volume; }
 /** Switch the current song between the full version and the preview with effects. */
@@ -1958,6 +2107,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     const a = h.dataset.home;
     if (a === 'import') $('#file-input').click();
+    if (a === 'recs') { const l = listOf('recs'); if (l.length) setQueue(l, 0); }
     if (a === 'ios') showIosInstall();
     if (a === 'newpl') newPlaylist();
     if (a === 'charts') playCharts();
@@ -1977,6 +2127,7 @@ document.addEventListener('click', (e) => {
   if (t.closest('[data-close-sheet]')) { closeSheet(); return; }
   const us = t.closest('[data-unlink-sheet]');
   if (us) { const id = us.dataset.unlinkSheet; closeSheet(); db.del('linked', id); state.linked = state.linked.filter((l) => l.id !== id); rerender(); toast('Removed'); return; }
+  if (t.closest('[data-new-viral]')) { newPlaylist(null, true); return; }
   const lseg = t.closest('#lib-seg button');
   if (lseg) {
     // only the list changes: no full-page redraw (smooth, no jump)
