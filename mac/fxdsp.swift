@@ -84,7 +84,7 @@ struct Gains {
 }
 
 final class FXDSP {
-    static let NF = 20, NA = 7
+    static let NF = 20, NA = 11
     private var f = [BQ](repeating: BQ(), count: NF), pf = [BQ](repeating: BQ(), count: NF)
     private var aux = [BQ](repeating: BQ(), count: NA), paux = [BQ](repeating: BQ(), count: NA)
     private var T = Gains(), tg = Gains(), g = Gains()
@@ -94,6 +94,7 @@ final class FXDSP {
     private(set) var sr = 48000.0
     private var room = Room(sr: 48000)
     private var phase = 0.0, env = 0.0, k = 0.001, rel = 0.999
+    private var envLo = 0.0, atkLo = 0.99, relLo = 0.999
     private var last: [String: Any] = [:]
     private var kind = "speakers"
     /// true when the settings actually change the sound (no need to touch the audio otherwise)
@@ -108,7 +109,8 @@ final class FXDSP {
         for i in 0..<FXDSP.NA { aux[i].reset() }
         k = 1 - exp(-1 / (0.025 * sr))          // ~25 ms smoothing: instant to the ear, no clicks
         rel = exp(-1 / (0.12 * sr))             // limiter release
-        env = 0; phase = 0
+        atkLo = exp(-1 / (0.004 * sr)); relLo = exp(-1 / (0.16 * sr))
+        env = 0; envLo = 0; phase = 0
         configure(last, output: kind)
         os_unfair_lock_lock(lock); f = pf; aux = paux; tg = T; g = T; g.mix = 0; revFb = pRevFb; dirty = false; os_unfair_lock_unlock(lock)
     }
@@ -138,8 +140,8 @@ final class FXDSP {
         nf.append(.make(.peak, 42, 0.8, spk ? 0 : sb, sr))
         nf.append(.make(.peak, 85, 1.0, spk ? sb * 0.35 : sb * 0.45, sr))
         nf.append(.make(.highShelf, 7000, 0.7, treble, sr))
-        nf.append(.make(.peak, 320, 1.0, clear ? -2.5 : 0, sr))
-        nf.append(.make(.peak, 3200, 1.0, clear ? 3 : 0, sr))
+        nf.append(.make(.peak, 320, 1.0, (clear ? -2.5 : 0) - min(3.5, bp * 0.16), sr))
+        nf.append(.make(.peak, 3200, 1.0, (clear ? 3 : 0) + min(2.5, bp * 0.11), sr))
         nf.append(.make(.highShelf, 12000, 0.7, clear ? 2.5 : 0, sr))
         nf.append(lofi ? .make(.lowPass, 3400, 0.707, 0, sr) : BQ())
         nf.append(lofi ? .make(.highPass, 180, 0.707, 0, sr) : spk && bp > 0 ? .make(.highPass, 55, 0.707, 0, sr) : BQ())
@@ -147,15 +149,18 @@ final class FXDSP {
             .make(.lowPass, spk ? 150 : 90, 0.707, 0, sr), .make(.lowPass, spk ? 150 : 90, 0.707, 0, sr),
             .make(.highPass, spk ? 160 : 100, 0.707, 0, sr), .make(.lowPass, 700, 0.707, 0, sr),
             .make(.lowPass, 160, 0.707, 0, sr), .make(.lowPass, 700, 0.707, 0, sr), .make(.lowPass, 700, 0.707, 0, sr),
+            // 150 Hz Linkwitz-Riley crossover: the bass gets its own limiter, the voice keeps its level
+            .make(.lowPass, 150, 0.707, 0, sr), .make(.lowPass, 150, 0.707, 0, sr),
+            .make(.highPass, 150, 0.707, 0, sr), .make(.highPass, 150, 0.707, 0, sr),
         ]
         let lowPeak = spk ? bp * 0.7 + sb * 0.3 : bp * 0.95 + sb * 1.1
-        let head = lowPeak * 0.8
+        let head = lowPeak * 0.45
         let boost = max(1, min(3, d("boost", 1)))
         let rev = on ? min(1, d("reverb", 0) + sp * 0.18) : 0
         var t = Gains()
         t.pre = pow(10, ((on ? d("preamp", 0) : 0) - head) / 20)
-        t.hb = spk ? bp / 24 * 2.2 + sb / 24 * 1.2 : sb / 24 * 0.35
-        t.out = pow(10, ((on && b("normalize") ? 5 + head * 0.5 : head * 0.85)) / 20) * (on ? boost : 1)
+        t.hb = spk ? bp / 24 * 0.9 + sb / 24 * 0.5 : sb / 24 * 0.2
+        t.out = pow(10, ((on && b("normalize") ? 5 + head * 0.5 : head * 0.9)) / 20) * (on ? boost : 1)
         t.width = (on ? d("width", 1) : 1) * (1 + sp * 0.35)
         t.kar = on ? max(0, min(1, d("karaoke", 0))) : 0
         t.wet = rev * 1.3; t.dry = 1 - rev * 0.45
@@ -198,7 +203,7 @@ final class FXDSP {
                 if g.hb > 0.0005 || tg.hb > 0 {
                     let m = (dl + dr) * 0.5 * g.pre
                     let lo = X[1].L(X[0].L(m))
-                    let h = tanh(lo * 5) * 0.6 + (abs(lo) - 0.3 * lo * lo) * 0.8
+                    let h = tanh(lo * 2.5) * 0.5 + abs(lo) * 0.35
                     let band = X[3].L(X[2].L(h))
                     l += band * g.hb; r += band * g.hb
                 }
@@ -218,6 +223,13 @@ final class FXDSP {
                     r = (r * (1 - g.d8 * 0.6) + mo * g.d8 * 0.6) * sin(a) * 1.414
                 }
                 l *= g.out; r *= g.out
+                // bass band limited on its own (at most two thirds of the headroom): big bass, voice untouched
+                let lowL = X[8].L(X[7].L(l)), lowR = X[8].R(X[7].R(r))
+                let hiL = X[10].L(X[9].L(l)), hiR = X[10].R(X[9].R(r))
+                let pl = max(abs(lowL), abs(lowR))
+                envLo = pl > envLo ? atkLo * envLo + (1 - atkLo) * pl : relLo * envLo + (1 - relLo) * pl
+                let gLo = envLo > 0.65 ? 0.65 / envLo : 1
+                l = lowL * gLo + hiL; r = lowR * gLo + hiR
                 // limiter: never distorts the speakers, however hard the bass and boost are pushed
                 let pk = max(abs(l), abs(r))
                 env = pk > env ? pk : env * rel + pk * (1 - rel)

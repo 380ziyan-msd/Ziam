@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.4.0';
+const VERSION = '4.4.1';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -22,6 +22,19 @@ const IN_AND_APP = /ZiamAndroid/.test(navigator.userAgent) || new URLSearchParam
 const ON_ANDROID = /Android/.test(navigator.userAgent);
 const ON_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const IS_STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+/** iPhone home-screen app: iOS can report a viewport shorter than the screen, leaving a black band at the bottom.
+ *  The app always fills the whole screen there, so size it to the screen itself. */
+function fitIphoneScreen() {
+  if (!(/iPhone|iPod/.test(navigator.userAgent) && IS_STANDALONE)) return;
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const h = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const tall = h > innerHeight + 4;
+  document.documentElement.classList.toggle('ios-tall', tall);
+  if (tall) document.documentElement.style.setProperty('--app-h', h + 'px');
+}
+fitIphoneScreen();
+addEventListener('resize', fitIphoneScreen); addEventListener('orientationchange', () => setTimeout(fitIphoneScreen, 300));
+const COARSE = matchMedia('(pointer: coarse)').matches;
 if (IN_AND_APP) document.documentElement.classList.add('android-app');
 function showIosInstall() {
   if ($('.ios-sheet')) return;
@@ -1718,6 +1731,7 @@ function updateBadge() {
   const m = $('#np-mode');
   if (m) { m.hidden = true; m.classList.toggle('on', state.mode === 'full'); m.querySelector('span').textContent = state.mode === 'full' ? 'Full Song' : 'Preview + FX'; }
   document.body.classList.toggle('full-mode', state.mode === 'full');
+  if (state.mode === 'full' && engine.ctx?.state === 'running') engine.ctx.suspend().catch(() => {});
   engine.nativeOn = state.mode === 'full'; engine.nativeTrack = t?.id || ''; engine.nativePlaying = !!t && !player.paused; engine.syncNative();
   const v = $('#np-view');
   if (v) { v.hidden = state.mode !== 'full'; v.querySelector('span').textContent = S.npView === 'cover' ? 'Album Cover' : 'Video'; v.classList.toggle('on', S.npView !== 'cover'); }
@@ -1834,9 +1848,9 @@ function blurredArt(url) {
     const img = new Image(); img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
-        const c = document.createElement('canvas'); c.width = c.height = 96;
-        const x = c.getContext('2d'); x.filter = 'blur(7px) saturate(1.8)';
-        x.drawImage(img, -16, -16, 128, 128);
+        const c = document.createElement('canvas'); c.width = c.height = 40;
+        const x = c.getContext('2d'); x.filter = 'blur(6px) saturate(1.8)';
+        x.drawImage(img, -10, -10, 60, 60);
         res(c.toDataURL('image/jpeg', 0.85));
       } catch { res(url); }
     };
@@ -2047,9 +2061,12 @@ const syncQuickChips = () => $$('.np-quick [data-fx]').forEach((c) => { const k 
 
 /* ---------- Visualizer loop ---------- */
 let frame = 0;
-function loop() {
+let lastFrame = 0;
+function loop(now = 0) {
   requestAnimationFrame(loop);
   if (document.hidden) return;
+  if (COARSE && now - lastFrame < 32) return;
+  lastFrame = now;
   frame++;
   if (!player.paused) tick(false);
   const npOpen = $('#np').classList.contains('open') && !$('#np').classList.contains('immersive');
