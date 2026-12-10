@@ -6,6 +6,13 @@
 <p align="center"><b>Your music. Your sound. Your way.</b><br/>
 A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, Android and Linux.</p>
 
+<p align="center">
+  <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><img src="https://img.shields.io/badge/Download_for_Mac-Ziam.app-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Ziam for Mac" height="44" /></a>
+  &nbsp;
+  <a href="https://380ziyan-msd.github.io/Ziam/"><img src="https://img.shields.io/badge/Open_in_browser-Web_app-1c1c1e?style=for-the-badge&logo=safari&logoColor=white" alt="Open Ziam in your browser" height="44" /></a>
+</p>
+<p align="center"><sub>⬇️ <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><b>Ziam-mac.zip</b></a> · macOS 14+ · Apple Silicon & Intel · unzip → drag <b>Ziam.app</b> to Applications · <a href="#-ziam-for-mac-real-app">install help</a></sub></p>
+
 ---
 
 ## ✨ Features
