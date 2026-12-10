@@ -1,0 +1,75 @@
+<p align="center">
+  <img src="icons/icon-512.png" width="140" alt="Ziam logo" />
+</p>
+
+<h1 align="center">Ziam Player</h1>
+<p align="center"><b>Your music. Your sound. Your way.</b><br/>
+A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, Android and Linux.</p>
+
+---
+
+## ✨ Features
+
+- **Cinematic intro** — the Ziam logo blooms out of the dark, holds for a second, and the camera dives fast straight into its music note in one continuous move, white fades to grey then black, “Welcome to Ziam” rises, and **Dive in** zooms you through the button — with synthesized sound effects.
+- **Smooth everywhere** — 60 fps “Smooth” performance mode by default (heavier glass refraction available in “Max Effects”).
+- **Liquid Glass design** — every button is a translucent glass pill with a moving light reflection, a jelly “squish” when tapped, and (on Chrome/Edge) real light refraction. Individual floating dock buttons at the bottom.
+- **English / Français** — switch the whole app between English and French in Settings → Appearance (it follows your device language by default).
+- **Every song, full length** — the morphing search bar searches **Apple Music** and **Deezer** (the same catalog as Spotify: every label, real artist photos), so practically every released song shows up. YouTube-only uploads appear rarely, at most 3, at the end. Songs play **complete** (2, 3, 4, 5 min… their real length) through YouTube's official player, which Ziam finds automatically and **in advance** (official audio first, skipping live/remix/karaoke versions; if a label blocks an upload, Ziam switches to another official one).
+- **Fast** — results appear as soon as the first catalog answers, saved charts show instantly, full versions of the top results are found in the background before you press play, and the Now Playing background is pre-blurred once instead of every frame.
+- **Preview + FX** — switch any catalog song to its preview to hear it through every Sound Lab effect (YouTube's audio is sealed inside its player, so effects can't touch full songs).
+- **Artist & album pages**, live **Top Charts** for your country.
+- **Immersive Library** — a big header with a drifting wall of your covers, a Liked Songs card with stacked artwork, your playlists and “Jump Back In”; tabs switch instantly without redrawing the page.
+- **Library** — Liked Songs, your own playlists, imported files (MP3, M4A, WAV, FLAC, OGG… with tags and covers), linked playlists from **Spotify, Apple Music, YouTube Music, SoundCloud, Deezer, Tidal**.
+- **Real bass** — bass is tuned to what your speakers can actually play (punch + generated harmonics on laptop speakers, deep sub-bass on headphones), with headroom and a glue compressor so the song doesn't get squashed.
+- **Volume Boost** — up to 300%, louder than the normal maximum, kept clean by a limiter and a soft clipper.
+- **Karaoke** — turns the singer down while the music stays (centre-channel removal in the vocal band), with big neon lyrics and a Vocals slider.
+- **Speaker Map** — a live drawing of a MacBook, a Windows laptop or headphones that lights up where each change happens (bass → woofers, treble → tweeters, 8D → the sound travelling left ↔ right, in sync with the music). Stronger settings make the light tighter and brighter.
+- **Neon lyrics** — synced lyrics glide on the GPU, the line you sing is shown much bigger, and each word lights up in the album's colour with one smooth fade (no flicker).
+- **Video or album cover** — for full songs, show the music video or just the cover (the video then stays small in a corner, as YouTube requires).
+- **Immersive artist search** — search an artist's name and get a full-screen artist header with their top songs and albums.
+- **Audio quality** — Data Saver → Normal → High → Extra High (96 kHz) → Lossless (native rate, transparent limiter).
+- **Headphone Mode** — deep sub-bass up to +18 dB, bass up to +24 dB, binaural **Spatial Audio** and **true 3D 8D** (HRTF) that circles around your head, plus presets (Bass Head, Spatial Concert, 8D Immersive, Cinema).
+- **Sound Lab** — 10-band equalizer with presets, preamp, bass, treble, **Clear Sound**, **Volume Normalizer**, **Reverb** (mix + room size), **Speed**, **Pitch** (key change without tempo change), Vinyl mode, stereo width, **8D audio**, Lo-Fi.
+- **One-tap audio FX** — Bass Boost, Concert Hall, Slowed + Reverb, Nightcore, 8D Audio, Lo-Fi, Vocal Clarity, Club…
+- **Now Playing** — animated album-art background, visualizer, queue, and an **immersive full screen** with the cover and Apple-style scrolling lyrics.
+- **Customize everything** — wallpapers (Noir, Midnight, Nebula, Aurora… your own colors, the current album art, or your own photo with blur & dim), accent, glow and glass tint colors, glass frost, theme, roundness, text size, reduced motion.
+- **Works offline** and installs like a native app (PWA). Lock-screen / media-key controls.
+
+## 📲 Install
+
+Open the app link (GitHub Pages) and:
+
+| Device | How to install |
+|---|---|
+| **iPhone / iPad** | Safari → Share → **Add to Home Screen** |
+| **Mac** | Safari → File → **Add to Dock** (or Chrome/Edge install icon) |
+| **Windows** | Chrome or Edge → **Install** icon in the address bar |
+| **Android** | Chrome → ⋮ → **Install app** |
+| **Linux / ChromeOS** | Chrome → **Install** icon |
+
+## 🚀 Run locally
+
+No build step, no dependencies:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open http://localhost:8080.
+
+## 🌍 Publish with GitHub Pages
+
+This repo includes `.github/workflows/pages.yml`. After pushing to `main`, go to **Settings → Pages → Source: GitHub Actions**. The app will be live at `https://<your-username>.github.io/ziam-player/`.
+
+## ℹ️ Notes
+
+- Full songs play in YouTube's official embedded player (it stays visible, as YouTube requires). A few labels block their videos outside YouTube; Ziam then tries the song's other official uploads, and offers *Open in YouTube Music* if none can play.
+- Spotify's own API needs a developer key and a Premium login to play full songs, so Ziam uses Deezer's catalog (the same music) for search; every song still has *Full song on Spotify* in its ••• menu.
+- Song matching uses public Piped mirrors (all asked at once, dead ones skipped). For faster, more reliable matching add a free YouTube Data API key in Settings → Playback.
+- Sound Lab effects apply to previews, your imported files and direct audio links.
+- Lyrics come from [LRCLIB](https://lrclib.net), a free and open lyrics database. You can also import `.lrc` files or edit lyrics on any song.
+- Your music stays on your device (stored locally in the browser). Nothing is uploaded.
+
+## 📄 License
+
+MIT
