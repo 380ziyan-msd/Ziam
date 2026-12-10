@@ -35,14 +35,26 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
 - **Customize everything** — wallpapers (Noir, Midnight, Nebula, Aurora… your own colors, the current album art, or your own photo with blur & dim), accent, glow and glass tint colors, glass frost, theme, roundness, text size, reduced motion.
 - **Works offline** and installs like a native app (PWA). Lock-screen / media-key controls.
 
-## 📲 Install
+## 🍎 Ziam for Mac (real app)
+
+<p align="center"><a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><b>⬇️ Download Ziam for Mac</b></a> · macOS 14 Sonoma or later · Apple Silicon & Intel · 1 MB</p>
+
+1. Download **Ziam-mac.zip** and double-click it → you get **Ziam.app**.
+2. Drag **Ziam.app** into your **Applications** folder.
+3. First launch only: macOS says the developer can't be verified (the app isn't notarized by Apple). Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to “Ziam”. (Or right-click Ziam.app → **Open** → **Open**.)
+
+Ziam for Mac is a native window (AppKit + WebKit): its own Dock icon and menus, ⌘F search, ⌘→ / ⌘← next/previous, full screen, closing the window keeps the music playing (click the Dock icon to come back). It always loads the latest version of Ziam, and keeps a built-in copy for when you're offline.
+
+Build it yourself: `./mac/build.sh` → `dist/Ziam-mac.zip`.
+
+## 📲 Install on other devices
 
 Open **https://380ziyan-msd.github.io/Ziam/** and:
 
 | Device | How to install |
 |---|---|
 | **iPhone / iPad** | Safari → Share → **Add to Home Screen** |
-| **Mac** | Safari → File → **Add to Dock** (or Chrome/Edge install icon) |
+| **Mac** | [Download the Mac app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip) — or Safari → File → **Add to Dock** |
 | **Windows** | Chrome or Edge → **Install** icon in the address bar |
 | **Android** | Chrome → ⋮ → **Install app** |
 | **Linux / ChromeOS** | Chrome → **Install** icon |

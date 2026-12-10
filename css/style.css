@@ -163,6 +163,8 @@ svg.fill { fill: currentColor; stroke: none; }
 }
 :root[data-theme="light"] .topbar { background: linear-gradient(to bottom, rgba(255,255,255,.7), transparent); }
 .topbar > * { pointer-events: auto; }
+.mac-app .topbar { padding-left: 92px; }
+.mac-app .brand img { width: 30px; height: 30px; border-radius: 8px; }
 .brand { display: flex; align-items: center; gap: 10px; justify-self: start; transition: transform 0.5s var(--spring); }
 .brand:hover { transform: scale(1.04); }
 .brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
