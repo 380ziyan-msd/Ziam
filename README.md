@@ -37,7 +37,7 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
 
 ## 📲 Install
 
-Open the app link (GitHub Pages) and:
+Open **https://380ziyan-msd.github.io/Ziam/** and:
 
 | Device | How to install |
 |---|---|
@@ -59,7 +59,7 @@ Then open http://localhost:8080.
 
 ## 🌍 Publish with GitHub Pages
 
-This repo includes `.github/workflows/pages.yml`. After pushing to `main`, go to **Settings → Pages → Source: GitHub Actions**. The app will be live at `https://<your-username>.github.io/ziam-player/`.
+Ziam is live at **https://380ziyan-msd.github.io/Ziam/** — every push to `main` republishes it automatically (`.github/workflows/pages.yml`).
 
 ## ℹ️ Notes
 
