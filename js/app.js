@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.2.2';
+const VERSION = '4.2.3';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -17,6 +17,48 @@ if (IN_MAC_APP) document.documentElement.classList.add('mac-app');
 const WIN_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe';
 const IN_WIN_APP = /ZiamWin/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'win';
 const ON_WIN = /Windows NT/.test(navigator.userAgent);
+const AND_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-android.apk';
+const IN_AND_APP = /ZiamAndroid/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'android';
+const ON_ANDROID = /Android/.test(navigator.userAgent);
+const ON_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+if (IN_AND_APP) document.documentElement.classList.add('android-app');
+function showIosInstall() {
+  if ($('.ios-sheet')) return;
+  const isSafari = !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
+  const share = '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const fr = getLang() === 'fr';
+  const T = fr ? {
+    h: 'Installe Ziam sur ton iPhone', p: 'Ça devient une vraie app : sa propre icône, plein écran, sans les barres de Safari.',
+    warn: 'Ouvre d’abord cette page dans <b>Safari</b> — seul Safari peut ajouter des apps à l’écran d’accueil.',
+    s1: 'Touche <b>Partager</b> en bas de Safari', s2: 'Descends et touche <b>Sur l’écran d’accueil</b>', s3: 'Touche <b>Ajouter</b> — Ziam est sur ton écran d’accueil', ok: 'C’est compris',
+  } : {
+    h: 'Install Ziam on your iPhone', p: 'It becomes a real app: its own icon, full screen, no Safari bars.',
+    warn: 'Open this page in <b>Safari</b> first — only Safari can add apps to the Home Screen.',
+    s1: 'Tap <b>Share</b> at the bottom of Safari', s2: 'Scroll and tap <b>Add to Home Screen</b>', s3: 'Tap <b>Add</b> — Ziam is on your Home Screen', ok: 'Got it',
+  };
+  const el = document.createElement('div');
+  el.className = 'ios-sheet';
+  el.setAttribute('data-notr', '');
+  el.innerHTML = `<div class="ios-card lg-panel" role="dialog" aria-label="${T.h}">
+    <img src="icons/icon-180.png" alt="">
+    <h2>${T.h}</h2>
+    <p>${T.p}</p>
+    ${isSafari ? '' : `<div class="ios-warn">${T.warn}</div>`}
+    <ol>
+      <li><i>${share}</i><span>${T.s1}</span></li>
+      <li><i>${plus}</i><span>${T.s2}</span></li>
+      <li><i><img src="icons/icon-180.png" alt=""></i><span>${T.s3}</span></li>
+    </ol>
+    <button class="btn primary lg" data-ios-close>${T.ok}</button>
+  </div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+  el.addEventListener('click', (e) => {
+    if (e.target === el || e.target.closest('[data-ios-close]')) { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }
+  });
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const APPLE = 'cubic-bezier(.16,1,.3,1)';
 function toast(msg, ms) { baseToast(msg, ms); const t = $('#toasts').lastElementChild; if (t) t.classList.add('lg'); }
@@ -408,6 +450,8 @@ function viewHome() {
         <a class="btn lg" href="#settings/sources">${I.link} Link Playlists</a>
         ${ON_MAC && !IN_MAC_APP ? `<a class="btn lg mac-dl" href="${MAC_DL}">${I.download} Download for Mac</a>` : ''}
         ${ON_WIN && !IN_WIN_APP ? `<a class="btn lg mac-dl" href="${WIN_DL}">${I.download} Download for Windows</a>` : ''}
+        ${ON_ANDROID && !IN_AND_APP ? `<a class="btn lg mac-dl" href="${AND_DL}">${I.download} Download for Android</a>` : ''}
+        ${ON_IOS && !IS_STANDALONE ? `<button class="btn lg mac-dl" data-home="ios">${I.download} Install on iPhone</button>` : ''}
       </div>
       <button class="hero-search lg" data-home="search">${I.search} Search songs, artists, albums…</button>
     </div>
@@ -1112,14 +1156,19 @@ function viewSettings() {
     <div class="card group reveal">
       <h3>${I.device} Install Ziam</h3>
       ${state.installPrompt ? row('Install App', 'Add Ziam to this device', `<button class="btn primary lg sm" id="install-btn">${I.download} Install</button>`) : ''}
-      ${row('iPhone & iPad', 'Safari → Share → Add to Home Screen', '')}
+      ${ON_IOS && IS_STANDALONE
+        ? row('Ziam for iPhone & iPad', 'Installed on your Home Screen', `<span style="color:var(--accent);font-weight:700">✓</span>`)
+        : row('Ziam for iPhone & iPad', 'Safari → Share → Add to Home Screen', `<button class="btn primary lg sm" data-home="ios">${I.download} How to install</button>`)}
+      ${IN_AND_APP
+        ? row('Ziam for Android', 'You’re using the Android app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
+        : row('Ziam for Android', 'A real Android app — download the APK and open it', `<a class="btn primary lg sm" href="${AND_DL}">${I.download} Download for Android</a>`)}
       ${IN_MAC_APP
         ? row('Ziam for Mac', 'You’re using the Mac app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
         : row('Ziam for Mac', 'A real Mac app — download, unzip, drag to Applications', `<a class="btn primary lg sm" href="${MAC_DL}">${I.download} Download for Mac</a>`)}
       ${IN_WIN_APP
         ? row('Ziam for Windows', 'You’re using the Windows app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
         : row('Ziam for Windows', 'A real Windows app — download and run the installer', `<a class="btn primary lg sm" href="${WIN_DL}">${I.download} Download for Windows</a>`)}
-      ${row('Android, Linux', 'Chrome or Edge → Install icon in the address bar', '')}
+      ${row('Linux & Chromebook', 'Chrome or Edge → Install icon in the address bar', '')}
     </div>
 
     <div class="card group reveal">
@@ -1909,6 +1958,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     const a = h.dataset.home;
     if (a === 'import') $('#file-input').click();
+    if (a === 'ios') showIosInstall();
     if (a === 'newpl') newPlaylist();
     if (a === 'charts') playCharts();
     if (a === 'search') { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); gs.input.focus(); }

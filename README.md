@@ -10,11 +10,17 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
   <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><img src="https://img.shields.io/badge/Download_for_Mac-Ziam.app-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Ziam for Mac" height="44" /></a>
   &nbsp;
   <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Ziam--Setup.exe-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Ziam for Windows" height="44" /></a>
+  <br/>
+  <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-android.apk"><img src="https://img.shields.io/badge/Download_for_Android-Ziam--android.apk-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Download Ziam for Android" height="44" /></a>
+  &nbsp;
+  <a href="#-ziam-for-iphone--ipad"><img src="https://img.shields.io/badge/iPhone_&_iPad-Add_to_Home_Screen-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Install Ziam on iPhone" height="44" /></a>
   &nbsp;
   <a href="https://380ziyan-msd.github.io/Ziam/"><img src="https://img.shields.io/badge/Open_in_browser-Web_app-1c1c1e?style=for-the-badge&logo=safari&logoColor=white" alt="Open Ziam in your browser" height="44" /></a>
 </p>
 <p align="center"><sub>🍎 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><b>Ziam-mac.zip</b></a> · macOS 14+ · unzip → drag <b>Ziam.app</b> to Applications · <a href="#-ziam-for-mac-real-app">help</a>
-<br/>🪟 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><b>Ziam-Setup.exe</b></a> · Windows 10 & 11 · run the installer · <a href="#-ziam-for-windows-real-app">help</a></sub></p>
+<br/>🪟 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><b>Ziam-Setup.exe</b></a> · Windows 10 & 11 · run the installer · <a href="#-ziam-for-windows-real-app">help</a>
+<br/>🤖 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-android.apk"><b>Ziam-android.apk</b></a> · Android 7+ · open the APK · <a href="#-ziam-for-android-real-app">help</a>
+<br/>📱 iPhone & iPad · open <a href="https://380ziyan-msd.github.io/Ziam/">the web app</a> in Safari → Share → Add to Home Screen · <a href="#-ziam-for-iphone--ipad">help</a></sub></p>
 
 ---
 
@@ -70,6 +76,25 @@ Ziam for Windows is a native window (WinForms + Microsoft Edge WebView2, built i
 
 Built automatically on GitHub (`.github/workflows/windows.yml`) from `windows/`.
 
+## 🤖 Ziam for Android (real app)
+
+<p align="center"><a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-android.apk"><b>⬇️ Download Ziam for Android</b></a> · Android 7 or later · ~1 MB</p>
+
+1. On your phone, download **Ziam-android.apk** and open it (from the notification or the **Files / Downloads** app).
+2. Android asks to allow installing apps from your browser: **Settings** → turn on **Allow from this source** → go back.
+3. Tap **Install**, then **Open**. If Play Protect warns about an unknown app, tap **More details** → **Install anyway**.
+
+Full-screen native app (WebView): black status bar, Back button goes back inside Ziam (and leaves the music playing on the last screen), import music from your phone, full-screen videos. It always loads the latest Ziam, with a built-in copy for offline.
+
+## 📱 Ziam for iPhone & iPad
+
+Apple only allows apps from the App Store, so on iPhone Ziam installs as a Home Screen app (no Safari bars, its own icon, full screen):
+
+1. Open **https://380ziyan-msd.github.io/Ziam/** in **Safari**.
+2. Tap **Share** (the square with an arrow) → **Add to Home Screen** → **Add**.
+
+Ziam shows these steps itself: tap **Install on iPhone** on the Home page.
+
 ## 📲 Install on other devices
 
 Open **https://380ziyan-msd.github.io/Ziam/** and:
@@ -79,7 +104,7 @@ Open **https://380ziyan-msd.github.io/Ziam/** and:
 | **iPhone / iPad** | Safari → Share → **Add to Home Screen** |
 | **Mac** | [Download the Mac app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip) — or Safari → File → **Add to Dock** |
 | **Windows** | [Download the Windows app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe) — or Chrome/Edge → **Install** icon |
-| **Android** | Chrome → ⋮ → **Install app** |
+| **Android** | [Download the Android app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-android.apk) — or Chrome → ⋮ → **Install app** |
 | **Linux / ChromeOS** | Chrome → **Install** icon |
 
 ## 🚀 Run locally

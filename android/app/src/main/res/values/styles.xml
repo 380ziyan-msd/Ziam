@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ziam_black">#000000</color>
+    <style name="ZiamTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ziam_black</item>
+        <item name="android:colorBackground">@color/ziam_black</item>
+        <item name="android:statusBarColor">@color/ziam_black</item>
+        <item name="android:navigationBarColor">@color/ziam_black</item>
+        <item name="android:colorAccent">#0A84FF</item>
+    </style>
+</resources>
