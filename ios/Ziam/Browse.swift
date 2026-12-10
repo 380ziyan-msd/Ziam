@@ -266,9 +266,9 @@ struct LibraryView: View {
     }
 
     private func load() async {
-        var p = MusicLibraryRequest<Playlist>(); p.limit = 200
-        var a = MusicLibraryRequest<Album>(); a.limit = 200
-        var s = MusicLibraryRequest<Song>(); s.limit = 300
+        let p: MusicLibraryRequest<Playlist> = { var r = MusicLibraryRequest<Playlist>(); r.limit = 200; return r }()
+        let a: MusicLibraryRequest<Album> = { var r = MusicLibraryRequest<Album>(); r.limit = 200; return r }()
+        let s: MusicLibraryRequest<Song> = { var r = MusicLibraryRequest<Song>(); r.limit = 300; return r }()
         async let pr = try? p.response()
         async let ar = try? a.response()
         async let sr = try? s.response()
@@ -411,7 +411,7 @@ struct HRow<Item: MusicItem & Hashable, Label: View>: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(items) { it in NavigationLink(value: it) { label(it) }.buttonStyle(.plain) }
+                ForEach(items, id: \.id) { it in NavigationLink(value: it) { label(it) }.buttonStyle(.plain) }
             }.padding(.horizontal, 20)
         }
     }
@@ -424,7 +424,7 @@ struct Grid2<Item: MusicItem & Hashable, Label: View>: View {
     var body: some View {
         let w = (UIScreen.main.bounds.width - 54) / 2
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
-            ForEach(items) { it in NavigationLink(value: it) { label(it, w) }.buttonStyle(.plain) }
+            ForEach(items, id: \.id) { it in NavigationLink(value: it) { label(it, w) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 20)
     }

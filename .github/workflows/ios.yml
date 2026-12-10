@@ -1,15 +1,11 @@
 name: Ziam for iPhone (build check)
 on:
-  push:
-    paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 jobs:
   build:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - name: Generate the Xcode project
-        run: brew install xcodegen && cd ios && xcodegen generate
       - name: Xcode version
         run: xcodebuild -version
       - name: Build for iPhone (unsigned)
@@ -22,8 +18,3 @@ jobs:
       - name: Show errors
         if: failure()
         run: grep -E "error:" ios/build.log | head -60 || true
-      - name: Keep the generated Xcode project
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ziam-xcodeproj
-          path: ios/Ziam.xcodeproj

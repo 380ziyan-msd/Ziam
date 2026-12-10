@@ -6,3 +6,7 @@ android/build/
 android/app/build/
 android/app/src/main/assets/
 android/local.properties
+
+# Xcode
+ios/**/xcuserdata/
+ios/build.log
