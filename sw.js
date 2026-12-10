@@ -1,5 +1,5 @@
 // Ziam Player service worker — offline app shell
-const CACHE = 'ziam-v4.2.1';
+const CACHE = 'ziam-v4.2.2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/app.js', './js/util.js', './js/db.js', './js/id3.js', './js/audio-engine.js',

@@ -1,0 +1,61 @@
+name: Ziam for Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach Ziam-Setup.exe and Ziam-windows.zip to (empty = build only)
+        required: false
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Ziam.exe
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path js/app.js -Pattern "VERSION = '([0-9.]+)'").Matches[0].Groups[1].Value
+          "ZIAM_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          dotnet build windows/Ziam.csproj -c Release -o dist/win/Ziam -p:ZiamVersion=$v
+          if (-not (Test-Path dist/win/Ziam/Ziam.exe)) { throw "Ziam.exe missing" }
+          New-Item -ItemType Directory -Force dist/win/Ziam/web | Out-Null
+          Copy-Item index.html, manifest.webmanifest -Destination dist/win/Ziam/web
+          Copy-Item css, js, icons -Destination dist/win/Ziam/web -Recurse
+          Get-ChildItem dist/win/Ziam -Recurse -Include *.pdb, *.xml | Remove-Item
+          Compress-Archive -Path dist/win/Ziam -DestinationPath dist/Ziam-windows.zip -Force
+          Get-ChildItem dist/win/Ziam | Format-Table Name, Length
+
+      - name: Build installer (Ziam-Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc windows/ziam.iss
+          if (-not (Test-Path dist/Ziam-Setup.exe)) { throw "installer missing" }
+          Get-ChildItem dist -File | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ziam-windows
+          path: |
+            dist/Ziam-Setup.exe
+            dist/Ziam-windows.zip
+
+      - name: Attach to the release
+        if: github.event_name == 'release' || inputs.tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$env:TAG" dist/Ziam-Setup.exe dist/Ziam-windows.zip --clobber -R "${{ github.repository }}"

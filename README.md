@@ -9,9 +9,12 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
 <p align="center">
   <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><img src="https://img.shields.io/badge/Download_for_Mac-Ziam.app-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Ziam for Mac" height="44" /></a>
   &nbsp;
+  <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Ziam--Setup.exe-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Ziam for Windows" height="44" /></a>
+  &nbsp;
   <a href="https://380ziyan-msd.github.io/Ziam/"><img src="https://img.shields.io/badge/Open_in_browser-Web_app-1c1c1e?style=for-the-badge&logo=safari&logoColor=white" alt="Open Ziam in your browser" height="44" /></a>
 </p>
-<p align="center"><sub>⬇️ <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><b>Ziam-mac.zip</b></a> · macOS 14+ · Apple Silicon & Intel · unzip → drag <b>Ziam.app</b> to Applications · <a href="#-ziam-for-mac-real-app">install help</a></sub></p>
+<p align="center"><sub>🍎 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip"><b>Ziam-mac.zip</b></a> · macOS 14+ · unzip → drag <b>Ziam.app</b> to Applications · <a href="#-ziam-for-mac-real-app">help</a>
+<br/>🪟 <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><b>Ziam-Setup.exe</b></a> · Windows 10 & 11 · run the installer · <a href="#-ziam-for-windows-real-app">help</a></sub></p>
 
 ---
 
@@ -54,6 +57,19 @@ Ziam for Mac is a native window (AppKit + WebKit): its own Dock icon and menus, 
 
 Build it yourself: `./mac/build.sh` → `dist/Ziam-mac.zip`.
 
+## 🪟 Ziam for Windows (real app)
+
+<p align="center"><a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe"><b>⬇️ Download Ziam for Windows</b></a> · Windows 10 & 11 · ~1 MB · no admin rights needed
+<br/><sub>No installer wanted? <a href="https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-windows.zip">Ziam-windows.zip</a> — unzip and open <b>Ziam.exe</b>.</sub></p>
+
+1. Download **Ziam-Setup.exe** and open it.
+2. Windows may show “Windows protected your PC” (the app isn't signed with a paid certificate): click **More info** → **Run anyway**.
+3. Click **Install** — Ziam goes into the Start menu (and on the desktop if you tick it) and opens.
+
+Ziam for Windows is a native window (WinForms + Microsoft Edge WebView2, built into Windows 10/11): dark title bar, its own icon in the taskbar, **F11** full screen, media keys and the Windows volume overlay controls. It always loads the latest version of Ziam, with a built-in copy for offline. If WebView2 is missing (very old Windows 10), Ziam offers to download it from Microsoft.
+
+Built automatically on GitHub (`.github/workflows/windows.yml`) from `windows/`.
+
 ## 📲 Install on other devices
 
 Open **https://380ziyan-msd.github.io/Ziam/** and:
@@ -62,7 +78,7 @@ Open **https://380ziyan-msd.github.io/Ziam/** and:
 |---|---|
 | **iPhone / iPad** | Safari → Share → **Add to Home Screen** |
 | **Mac** | [Download the Mac app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip) — or Safari → File → **Add to Dock** |
-| **Windows** | Chrome or Edge → **Install** icon in the address bar |
+| **Windows** | [Download the Windows app](https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe) — or Chrome/Edge → **Install** icon |
 | **Android** | Chrome → ⋮ → **Install app** |
 | **Linux / ChromeOS** | Chrome → **Install** icon |
 

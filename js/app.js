@@ -9,11 +9,14 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.2.1';
+const VERSION = '4.2.2';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 if (IN_MAC_APP) document.documentElement.classList.add('mac-app');
+const WIN_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-Setup.exe';
+const IN_WIN_APP = /ZiamWin/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'win';
+const ON_WIN = /Windows NT/.test(navigator.userAgent);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const APPLE = 'cubic-bezier(.16,1,.3,1)';
 function toast(msg, ms) { baseToast(msg, ms); const t = $('#toasts').lastElementChild; if (t) t.classList.add('lg'); }
@@ -404,6 +407,7 @@ function viewHome() {
         <button class="btn lg" data-home="import">${I.import} Import</button>
         <a class="btn lg" href="#settings/sources">${I.link} Link Playlists</a>
         ${ON_MAC && !IN_MAC_APP ? `<a class="btn lg mac-dl" href="${MAC_DL}">${I.download} Download for Mac</a>` : ''}
+        ${ON_WIN && !IN_WIN_APP ? `<a class="btn lg mac-dl" href="${WIN_DL}">${I.download} Download for Windows</a>` : ''}
       </div>
       <button class="hero-search lg" data-home="search">${I.search} Search songs, artists, albums…</button>
     </div>
@@ -1112,7 +1116,10 @@ function viewSettings() {
       ${IN_MAC_APP
         ? row('Ziam for Mac', 'You’re using the Mac app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
         : row('Ziam for Mac', 'A real Mac app — download, unzip, drag to Applications', `<a class="btn primary lg sm" href="${MAC_DL}">${I.download} Download for Mac</a>`)}
-      ${row('Windows, Android, Linux', 'Chrome or Edge → Install icon in the address bar', '')}
+      ${IN_WIN_APP
+        ? row('Ziam for Windows', 'You’re using the Windows app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
+        : row('Ziam for Windows', 'A real Windows app — download and run the installer', `<a class="btn primary lg sm" href="${WIN_DL}">${I.download} Download for Windows</a>`)}
+      ${row('Android, Linux', 'Chrome or Edge → Install icon in the address bar', '')}
     </div>
 
     <div class="card group reveal">
