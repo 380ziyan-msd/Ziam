@@ -10,7 +10,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web" "$TMP"
 
 echo "• compiling (arm64 + x86_64)"
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos14.0" -framework AppKit -framework WebKit mac/main.swift -o "$TMP/Ziam-$arch"
+  swiftc -Ounchecked -target "$arch-apple-macos14.0" -framework AppKit -framework WebKit -framework CoreAudio -framework AudioToolbox mac/main.swift mac/fx.swift mac/fxdsp.swift -o "$TMP/Ziam-$arch"
 done
 lipo -create "$TMP/Ziam-arm64" "$TMP/Ziam-x86_64" -output "$APP/Contents/MacOS/Ziam"
 
@@ -40,6 +40,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAudioCaptureUsageDescription</key><string>Ziam reshapes the sound of its own songs (bass, equalizer, boost, effects). It never records other apps or your microphone.</string>
   <key>NSHumanReadableCopyright</key><string>Ziam Player — Your music. Your sound. Your way.</string>
 </dict></plist>
 PLIST

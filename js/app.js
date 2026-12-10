@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.3.0';
+const VERSION = '4.4.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -162,6 +162,17 @@ const player = new (class extends EventTarget {
   play() { return this.src.play(); }
   pause() { this.src.pause(); }
 })();
+// Ziam for Mac shapes full songs natively: it needs to know when music plays
+const HAS_NATIVE_FX = !!window.__ZIAM_FX && !!window.webkit?.messageHandlers?.ziamfx;
+const nativeFX = { state: HAS_NATIVE_FX ? 'ready' : 'none', out: '', device: '' };
+window.__ziamFXStatus = (st) => {
+  const was = nativeFX.state;
+  Object.assign(nativeFX, st);
+  if (st.state === 'denied' && was !== 'denied') toast('Allow Ziam in System Settings to shape full songs', 4200);
+  if (st.state === 'on' && was !== 'on') toast('Ziam Sound Engine on', 1600);
+  window.dispatchEvent(new Event('ziamfx'));
+};
+for (const ev of ['play', 'pause', 'ended']) player.addEventListener(ev, () => { engine.nativePlaying = ev === 'play'; engine.syncNative(); });
 for (const src of [engine, yt]) for (const ev of ['play', 'pause', 'ended', 'loadedmetadata', 'error', 'waiting']) {
   src.addEventListener(ev, () => { if ((state.mode === 'full') === (src === yt)) player.dispatchEvent(new Event(ev)); });
 }
@@ -1062,7 +1073,7 @@ function viewSound() {
       </div>
     </div>
     <div class="card span-12 reveal lab-master">
-      <div class="big-toggle">${sw('enabled', s.enabled)}<div><b style="font-size:17px">Audio Effects</b><div class="sub" style="margin:0" id="fx-status"></div></div></div>
+      <div class="big-toggle">${sw('enabled', s.enabled)}<div><b style="font-size:17px">Audio Effects</b><div class="sub" style="margin:0" id="fx-status"></div><button class="btn sm" id="fx-allow" style="margin-top:8px" ${nativeFX.state === 'denied' ? '' : 'hidden'}>Open System Settings</button></div></div>
       <div class="meter" id="meter">${'<i></i>'.repeat(24)}</div>
       <div class="chips" style="width:100%">${Object.keys(FX_PRESETS).map((k) => `<button class="chip lg ${state.fxPreset === k ? 'on' : ''}" data-fx-preset="${esc(k)}">${esc(k)}</button>`).join('')}<button class="chip lg" id="fx-reset">↺ Reset All</button></div>
     </div>
@@ -1101,11 +1112,21 @@ function viewSound() {
     </div>
   </div>`;
 }
+function fullSongStatus() {
+  if (!engine.s.enabled) return 'Bypassed — you hear the original audio';
+  if (!HAS_NATIVE_FX) return ON_MAC ? 'Full song · volume and speed change live. For bass, equalizer and effects on full songs, use the Ziam app for Mac.' : 'Full song · volume and speed change live. Bass and effects shape your own files and Viral sounds.';
+  const where = nativeFX.out === 'speakers' ? ' · tuned for the Mac speakers' : nativeFX.out === 'headphones' ? ' · tuned for headphones' : '';
+  return nativeFX.state === 'on' ? 'Ziam Sound Engine · every setting shapes the whole song live' + where
+    : nativeFX.state === 'denied' ? 'Allow Ziam in System Settings › Privacy & Security › Screen & System Audio Recording (System Audio Only) to shape full songs.'
+    : nativeFX.state === 'error' ? 'The sound engine couldn’t attach to this song — original sound playing. It will retry on the next song.'
+    : 'Ziam Sound Engine · ready — it starts as soon as you change a setting' + where;
+}
+window.addEventListener('ziamfx', () => { const el = $('#fx-status'); if (el && state.mode === 'full') el.textContent = fullSongStatus(); const b = $('#fx-allow'); if (b) b.hidden = nativeFX.state !== 'denied'; });
 function bindSound() {
   const v = $('#view-sound');
   const status = () => {
     const el = $('#fx-status'); if (!el) return;
-    el.textContent = state.mode === 'full' ? 'Full song · volume and speed change live — YouTube keeps the rest of its sound sealed. Bass and effects shape your own files and Viral sounds.' : !engine.s.enabled ? 'Bypassed — you hear the original audio' : engine.active === engine.raw ? 'This stream blocks processing — effects paused for it' : engine.ctx ? 'Active' : 'Activates when playback starts';
+    el.textContent = state.mode === 'full' ? fullSongStatus() : !engine.s.enabled ? 'Bypassed — you hear the original audio' : engine.active === engine.raw ? 'This stream blocks processing — effects paused for it' : engine.ctx ? 'Active' : 'Activates when playback starts';
     if (engine.ctx && engine.ctx.audioWorklet === undefined) $('#pitch-note').textContent = 'Key change needs HTTPS — use Vinyl Mode here.';
   };
   status();
@@ -1148,6 +1169,7 @@ function bindSound() {
     }
     const hp = e.target.closest('[data-hp-preset]');
     if (hp) { commit({ ...HP_PRESETS[hp.dataset.hpPreset], enabled: true }); spk.setFocus(hp.dataset.hpPreset === 'Bass Head' ? 'bass' : 'space'); toast(hp.dataset.hpPreset + ' 🎧', 1400); rerender(); }
+    if (e.target.closest('#fx-allow')) { window.webkit?.messageHandlers?.ziamfx?.postMessage(JSON.stringify({ cmd: 'privacy' })); return; }
     if (e.target.closest('#fx-reset')) { applyFxPreset('Studio', true); engine.apply({ preamp: 0, eightDRate: 0.15, room: 2.2, normalize: false }); saveSound(); state.fxPreset = null; rerender(); toast('Sound reset'); }
   });
   drawEQ();
@@ -1228,13 +1250,24 @@ function applyFxPreset(name, silent) {
 const row = (t, sub, ctl) => `<div class="set-row"><div class="lbl"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="ctl">${ctl}</div></div>`;
 const sSwitch = (k) => `<label class="switch"><input type="checkbox" data-set="${k}" ${S[k] ? 'checked' : ''}><span></span></label>`;
 const sRange = (k, min, max, step) => `<input type="range" class="range" min="${min}" max="${max}" step="${step}" value="${S[k]}" data-range="${k}">`;
-function viewSettings() {
+function viewSettings(arg) {
   const th = theme();
   const wpOpt = (name, pv, label = name) => `<button class="wp-opt ${S.wallpaper === name ? 'on' : ''}" data-wp="${esc(name)}"><div class="pv" style="${pv}">${''}</div>${esc(label)}</button>`;
-  return `
-  <h1 class="title">Settings</h1><p class="lede">Make Ziam truly yours.</p>
-  <div class="settings">
-    <div class="card group reveal">
+const cats = [
+    { id: 'sound', icon: I.sliders, c: '#ff375f', name: 'Sound', sub: 'Sound Lab, quality, sound engine', html: `    <div class="card group reveal">
+      <h3>${I.sliders} Sound</h3>
+      ${row('Sound Lab', 'Equalizer, bass, headphone modes, reverb, speed…', `<a class="btn primary lg sm" href="#sound">${I.sliders} Open</a>`)}
+      ${row('Audio Quality', 'Low → Lossless', `<a class="btn lg sm" href="#sound">${esc(QUALITY.find((q) => q.id === engine.s.quality)?.name || 'High')}</a>`)}
+      ${row('Ziam Sound Engine', HAS_NATIVE_FX ? 'Bass, equalizer, boost and effects on full songs' : ON_MAC && !IN_MAC_APP ? 'Bass and effects on full songs need the Ziam app for Mac' : 'Bass and effects shape your own files and Viral sounds', HAS_NATIVE_FX ? `<span style="color:var(--accent);font-weight:700">${nativeFX.state === 'denied' ? '⚠︎' : '✓'}</span>` : ON_MAC && !IN_MAC_APP ? `<a class="btn lg sm" href="${MAC_DL}">${I.download} Mac app</a>` : '')}
+    </div>` },
+    { id: 'playback', icon: I.headphones, c: '#ff9f0a', name: 'Playback & Lyrics', sub: 'Video or cover, autoplay, lyrics', html: `    <div class="card group reveal">
+      <h3>${I.headphones} Playback & Lyrics</h3>
+      ${row('Now Playing Shows', 'For full songs: the music video, or only the album cover', `<div class="seg lg-panel" data-seg="npView">${[['video', 'Video'], ['cover', 'Album Cover']].map(([v, n]) => `<button data-v="${v}" class="${S.npView === v ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
+      ${row('YouTube API Key', 'Optional — makes finding full songs faster and more reliable (free at console.cloud.google.com)', `<input class="field" style="width:220px;padding:9px 14px" data-text="ytKey" value="${esc(S.ytKey)}" placeholder="AIza…" autocomplete="off" spellcheck="false">`)}
+      ${row('Autoplay', 'Keep playing the next song', sSwitch('autoplay'))}
+      ${row('Find Lyrics Online', 'From LRCLIB, the open lyrics library', sSwitch('onlineLyrics'))}
+    </div>` },
+    { id: 'wallpaper', icon: I.image, c: '#30b0c7', name: 'Wallpaper', sub: 'Ziam Eclipse, colors, your photo', html: `    <div class="card group reveal">
       <h3>${I.image} Wallpaper</h3>
       <div class="wp-grid">
         ${Object.entries(WALLPAPERS).map(([k, v]) => k === 'Ziam Eclipse'
@@ -1251,50 +1284,38 @@ function viewSettings() {
       ${row('Ambient Glow', 'Soft colored light', sSwitch('orbs'))}
       ${row('Animated', 'Slowly moving light', sSwitch('animatedBg'))}
       ${row('Film Grain', '', sSwitch('grain'))}
-    </div>
-
-    <div class="card group reveal">
-      <h3>${I.palette} Appearance</h3>
-      ${row('Language', 'App language', `<div class="seg lg-panel" data-seg="lang" data-notr>${[['en', 'English'], ['fr', 'Français']].map(([v, n]) => `<button data-v="${v}" class="${getLang() === v ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
+    </div>` },
+    { id: 'appearance', icon: I.palette, c: '#5e5ce6', name: 'Theme & Colors', sub: 'Dark or light, accent, text size', html: `    <div class="card group reveal">
+      <h3>${I.palette} Theme & Colors</h3>
       ${row('Theme', '', `<div class="seg lg-panel" data-seg="theme">${['dark', 'light', 'auto'].map((t) => `<button data-v="${t}" class="${S.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`)}
       ${row('Accent Color', 'Highlights, sliders, active buttons', `<div class="swatches">${ACCENTS.map((c) => `<button class="sw ${S.accent === c ? 'on' : ''}" style="background:${c}" data-accent="${c}"></button>`).join('')}<input type="color" class="sw" data-color="accent" value="${S.accent}"></div>`)}
       ${row('Glow Color', 'Second ambient color', `<div class="swatches">${ACCENTS.map((c) => `<button class="sw ${S.accent2 === c ? 'on' : ''}" style="background:${c}" data-accent2="${c}"></button>`).join('')}<input type="color" class="sw" data-color="accent2" value="${S.accent2}"></div>`)}
+      ${row('Text Size', '', sRange('fontScale', 0.85, 1.2, 0.01))}
+    </div>` },
+    { id: 'glass', icon: I.sparkle, c: '#64d2ff', name: 'Glass & Motion', sub: 'Liquid glass, animations, performance', html: `    <div class="card group reveal">
+      <h3>${I.sparkle} Glass & Motion</h3>
       ${row('Glass Tint', 'Color of the liquid glass buttons', `<div class="swatches">${GLASS_TINTS.map((c) => `<button class="sw ${S.glassTint === c ? 'on' : ''}" style="background:${c === 'auto' ? 'linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,.05))' : c}" data-tint="${c}" title="${c === 'auto' ? 'Clear glass' : c}"></button>`).join('')}<input type="color" class="sw" data-color="glassTint" value="${S.glassTint === 'auto' ? '#888888' : S.glassTint}"></div>`)}
       ${row('Glass Frost', 'How blurry the glass is', sRange('glass', 4, 40, 1))}
       ${canRefract ? row('Liquid Refraction', 'Glass bends the light behind it (Max Effects only — heavier)', sSwitch('refract')) : ''}
       ${row('Corner Roundness', '', sRange('radius', 8, 36, 1))}
-      ${row('Text Size', '', sRange('fontScale', 0.85, 1.2, 0.01))}
       ${row('Performance', 'Smooth keeps every animation fluid, even on older computers', `<div class="seg lg-panel" data-seg="perf">${[['smooth', 'Smooth'], ['max', 'Max Effects']].map(([v, n]) => `<button data-v="${v}" class="${S.perf === v ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
       ${row('Sound Effects', 'Intro and transition sounds', sSwitch('sfx'))}
       ${row('Reduce Motion', 'Fewer animations', sSwitch('reduceMotion'))}
-    </div>
-
-    <div class="card group reveal" id="sources">
+    </div>` },
+    { id: 'sources', icon: I.link, c: '#34c759', name: 'Playlist Links', sub: 'Import Spotify & Deezer playlists', html: `    <div class="card group reveal" id="sources">
       <h3>${I.link} Playlist Links</h3>
       <p class="note">Paste a playlist, album or song link — it opens in that service's player inside Ziam.</p>
       <div class="svc-row" style="padding:0 22px" id="svc-row">${['spotify', 'apple', 'youtube', 'soundcloud', 'deezer', 'tidal'].map((k) => `<span class="svc lg" data-svc="${k}"><i style="background:${SERVICES[k].color}">${SERVICES[k].glyph}</i>${SERVICES[k].name}</span>`).join('')}</div>
       <div class="link-add"><input class="field" id="link-input" placeholder="https://open.spotify.com/playlist/…" autocomplete="off" /><button class="btn primary lg" id="link-add">${I.plus} Add</button></div>
       <div class="linked-list">${state.linked.map((l) => `<div class="linked-item" data-linked="${esc(l.id)}">${svcBadge(l.service)}<div class="meta"><b>${esc(l.title)}</b><small>${esc(SERVICES[l.service]?.name)} · ${esc(l.url)}</small></div><button class="lg icon-btn sm" data-unlink="${esc(l.id)}" title="Remove">${I.trash}</button></div>`).join('')}</div>
-    </div>
-
-    <div class="card group reveal">
-      <h3>${I.headphones} Playback & Lyrics</h3>
-      ${row('Now Playing Shows', 'For full songs: the music video, or the album cover (the video then stays small in a corner)', `<div class="seg lg-panel" data-seg="npView">${[['video', 'Video'], ['cover', 'Album Cover']].map(([v, n]) => `<button data-v="${v}" class="${S.npView === v ? 'on' : ''}">${n}</button>`).join('')}</div>`)}
-      ${row('YouTube API Key', 'Optional — makes finding full songs faster and more reliable (free at console.cloud.google.com)', `<input class="field" style="width:220px;padding:9px 14px" data-text="ytKey" value="${esc(S.ytKey)}" placeholder="AIza…" autocomplete="off" spellcheck="false">`)}
-      ${row('Audio Quality', 'Low → Lossless', `<a class="btn lg sm" href="#sound">${esc(QUALITY.find((q) => q.id === engine.s.quality)?.name || 'High')}</a>`)}
-      ${row('Autoplay', 'Keep playing the next song', sSwitch('autoplay'))}
-      ${row('Find Lyrics Online', 'From LRCLIB, the open lyrics library', sSwitch('onlineLyrics'))}
-      ${row('Sound Lab', 'Equalizer, bass, reverb, speed, pitch…', `<a class="btn lg sm" href="#sound">${I.sliders} Open</a>`)}
-    </div>
-
-    <div class="card group reveal">
+    </div>` },
+    { id: 'profile', icon: I.user, c: '#ff6482', name: 'Profile & Intro', sub: 'Your name, the Ziam intro', html: `    <div class="card group reveal">
       <h3>${I.user} Profile & Intro</h3>
       ${row('Your Name', 'Used in your greeting', `<input class="field" style="width:200px;padding:9px 14px" data-text="name" value="${esc(S.name)}" placeholder="Name">`)}
       ${row('Intro Animation', 'Play the Ziam intro at launch', sSwitch('showIntro'))}
       ${row('Replay Intro', '', `<button class="btn lg sm" id="replay-intro">${I.play2} Replay</button>`)}
-    </div>
-
-    <div class="card group reveal">
+    </div>` },
+    { id: 'apps', icon: I.device, c: '#0a84ff', name: 'Ziam Apps', sub: 'Mac, Windows, Android, iPhone', html: `    <div class="card group reveal">
       <h3>${I.device} Install Ziam</h3>
       ${state.installPrompt ? row('Install App', 'Add Ziam to this device', `<button class="btn primary lg sm" id="install-btn">${I.download} Install</button>`) : ''}
       ${ON_IOS && IS_STANDALONE
@@ -1310,18 +1331,28 @@ function viewSettings() {
         ? row('Ziam for Windows', 'You’re using the Windows app · updates by itself', `<span style="color:var(--accent);font-weight:700">✓</span>`)
         : row('Ziam for Windows', 'A real Windows app — download and run the installer', `<a class="btn primary lg sm" href="${WIN_DL}">${I.download} Download for Windows</a>`)}
       ${row('Linux & Chromebook', 'Chrome or Edge → Install icon in the address bar', '')}
-    </div>
-
-    <div class="card group reveal">
-      <h3>${I.db} Data</h3>
+    </div>` },
+    { id: 'data', icon: I.db, c: '#8e8e93', name: 'Data & About', sub: 'Export, import, reset · version ' + VERSION, html: `    <div class="card group reveal">
+      <h3>${I.db} Data & About</h3>
       ${row('Export Settings', 'Theme, sound, playlists, likes', `<button class="btn lg sm" id="export-set">${I.download} Export</button>`)}
       ${row('Import Settings', '', `<button class="btn lg sm" id="import-set">${I.import} Import</button>`)}
       ${row('Reset Appearance', '', `<button class="btn lg sm" id="reset-look">Reset</button>`)}
       ${row('Clear Library', 'Removes saved & imported songs from this device', `<button class="btn lg sm danger" id="clear-lib">${I.trash} Clear</button>`)}
-    </div>
-
-    <div class="card group reveal"><h3>${I.info} About</h3>${row('Ziam Player', 'Version ' + VERSION + ' · Open source', `<img src="icons/icon-192.png" style="width:40px;height:40px;border-radius:10px">`)}</div>
-  </div>`;
+      ${row('Ziam Player', 'Version ' + VERSION + ' · Open source', `<img src="icons/icon-192.png" style="width:40px;height:40px;border-radius:10px">`)}
+    </div>` },
+  ];
+  const cat = cats.find((c) => c.id === arg);
+  if (cat) return `
+  <a class="set-back" href="#settings">‹ Settings</a>
+  <h1 class="title">${cat.name}</h1><p class="lede">${cat.sub}</p>
+  <div class="settings one">${cat.html}</div>`;
+  return `
+  <h1 class="title">Settings</h1><p class="lede">Make Ziam truly yours.</p>
+  <div class="set-lang card reveal" data-notr>
+    <div class="set-lang-t"><b>${getLang() === 'fr' ? 'Langue' : 'Language'}</b><small>${getLang() === 'fr' ? 'Choisis la langue de Ziam' : 'Choose Ziam’s language'}</small></div>
+    <div class="seg lg-panel lang-big" data-seg="lang">${[['en', '🇬🇧', 'English'], ['fr', '🇫🇷', 'Français']].map(([v, f, n]) => `<button data-v="${v}" class="${getLang() === v ? 'on' : ''}"><span>${f}</span>${n}</button>`).join('')}</div>
+  </div>
+  <div class="set-hub">${cats.map((c) => `<a class="set-cat lg-panel reveal" href="#settings/${c.id}"><i class="ic" style="--c:${c.c}">${c.icon}</i><div class="t"><b>${c.name}</b><small>${c.sub}</small></div><span class="chev">›</span></a>`).join('')}</div>`;
 }
 function bindSettings() {
   const v = $('#view-settings');
@@ -1687,6 +1718,7 @@ function updateBadge() {
   const m = $('#np-mode');
   if (m) { m.hidden = true; m.classList.toggle('on', state.mode === 'full'); m.querySelector('span').textContent = state.mode === 'full' ? 'Full Song' : 'Preview + FX'; }
   document.body.classList.toggle('full-mode', state.mode === 'full');
+  engine.nativeOn = state.mode === 'full'; engine.nativeTrack = t?.id || ''; engine.nativePlaying = !!t && !player.paused; engine.syncNative();
   const v = $('#np-view');
   if (v) { v.hidden = state.mode !== 'full'; v.querySelector('span').textContent = S.npView === 'cover' ? 'Album Cover' : 'Video'; v.classList.toggle('on', S.npView !== 'cover'); }
   document.body.classList.toggle('cover-view', S.npView === 'cover');

@@ -308,11 +308,22 @@ export class AudioEngine extends EventTarget {
     return buf;
   }
 
+  /** Ziam for Mac: full songs are shaped by the native Ziam Sound Engine with the same settings. */
+  syncNative() {
+    const h = window.webkit?.messageHandlers?.ziamfx;
+    if (!h) return;
+    clearTimeout(this._nt);
+    this._nt = setTimeout(() => {
+      try { h.postMessage(JSON.stringify({ ...this.s, active: !!this.nativeOn, playing: !!this.nativePlaying, track: this.nativeTrack || '' })); } catch {}
+    }, 0);
+  }
+
   /** Apply (partial) sound settings. */
   apply(patch = {}) {
     Object.assign(this.s, patch);
     if (patch.eq) this.s.eq = [...patch.eq];
     const s = this.s;
+    this.syncNative();
     // speed works even without Web Audio
     for (const a of [this.el, this.raw]) {
       a.defaultPlaybackRate = a.playbackRate = s.enabled ? s.speed : 1;

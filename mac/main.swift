@@ -3,15 +3,15 @@
 import AppKit
 import WebKit
 
-let LIVE = URL(string: "https://380ziyan-msd.github.io/Ziam/?app=mac")!
-let APP_HOSTS: Set<String> = ["380ziyan-msd.github.io"]
+let LIVE = URL(string: ProcessInfo.processInfo.environment["ZIAM_URL"] ?? "https://380ziyan-msd.github.io/Ziam/?app=mac")!
+let APP_HOSTS: Set<String> = Set(["380ziyan-msd.github.io", LIVE.host ?? ""])
 
 /// Clicks work straight away, even when the window isn't active yet (like Music.app).
 final class ZiamWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var triedOffline = false
@@ -26,6 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         cfg.preferences.setValue(true, forKey: "fullScreenEnabled")
         cfg.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 ZiamMac/1.0"
         cfg.websiteDataStore = .default()
+        // Ziam Sound Engine: the web app sends its sound settings here, the Mac shapes the full songs
+        cfg.userContentController.add(self, name: "ziamfx")
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.__ZIAM_FX = \(NativeFX.shared.supported ? 1 : 0);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        NativeFX.shared.onStatus = { [weak self] json in
+            self?.web.evaluateJavaScript("window.__ziamFXStatus && window.__ziamFXStatus(\(json))")
+        }
 
         web = ZiamWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self
@@ -53,6 +59,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         web.load(URLRequest(url: LIVE, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 12))
         NSApp.activate(ignoringOtherApps: true)
+        if ProcessInfo.processInfo.environment["ZIAM_FX_DEBUG"] != nil {
+            Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+                self?.web.evaluateJavaScript("JSON.stringify([location.href, window.__ZIAM_FX, typeof window.webkit?.messageHandlers?.ziamfx, document.title, document.querySelector('#fx-status')?.textContent || ''])") { r, e in
+                    FileHandle.standardError.write("[ziamfx-js] \(r ?? e ?? "nil")\n".data(using: .utf8)!)
+                }
+            }
+        }
+    }
+
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "ziamfx", let str = message.body as? String, let data = str.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        if obj["cmd"] as? String == "privacy" { NativeFX.shared.openPrivacySettings(); return }
+        NativeFX.shared.update(obj)
     }
 
     // Closing the window keeps the music playing (like Music.app); click the Dock icon to come back.

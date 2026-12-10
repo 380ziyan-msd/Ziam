@@ -26,6 +26,9 @@ A premium, Apple-inspired music player that runs on iPhone, iPad, Mac, Windows, 
 
 ## ✨ Features
 
+- **Ziam Sound Engine (Mac app)** — bass, deep bass, equalizer, volume boost up to 300%, treble, headphone modes, 8D, reverb, karaoke: every setting now shapes **full songs** live, instantly. It reshapes only Ziam's own sound (macOS 14.2+ audio tap; macOS asks once for “System Audio Recording”), with bass tuned for the speakers in use — real lows on headphones, psychoacoustic bass on MacBook speakers — and a limiter so it never distorts.
+- **Settings, organized** — language first, then clear categories: Sound, Playback & Lyrics, Wallpaper, Theme & Colors, Glass & Motion, Playlist Links, Profile, Apps, Data.
+- **Softer Now Playing** — the background behind the lyrics is a deep blur of the album colors, just moving light.
 - **Viral on TikTok** — a separate search for TikTok's viral sounds (bottom-left of Home, and the Viral page): it plays the **hook**, the best 30 seconds of each viral song, with every Sound Lab effect. Results come from the TikTok Hits charts kept by Deezer's editors, so they differ from the normal search. Make **Viral playlists** of hooks in Library → Viral.
 - **Always full songs** — the normal search, charts, recommendations and imported playlists always play the complete song, never a short extract. No more “Play with effects” prompt.
 - **Spotify & Deezer playlists → full songs** — paste a public playlist or album link: Ziam imports every song (with its real cover) and plays them full length.
