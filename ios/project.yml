@@ -1,0 +1,42 @@
+# Ziam for iPhone — generate the Xcode project with:  xcodegen generate   (the generated Ziam.xcodeproj is committed too)
+name: Ziam
+options:
+  bundleIdPrefix: io.github
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""   # set your Apple Developer Team in Xcode › Signing & Capabilities
+targets:
+  Ziam:
+    type: application
+    platform: iOS
+    sources:
+      - path: Ziam
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.ziam-player
+        PRODUCT_NAME: Ziam
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+    info:
+      path: Ziam/Info.plist
+      properties:
+        CFBundleDisplayName: Ziam
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        NSAppleMusicUsageDescription: Ziam plays full songs from your Apple Music subscription and shows your playlists and recommendations.
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
