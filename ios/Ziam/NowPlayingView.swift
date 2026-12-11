@@ -1,5 +1,4 @@
 import SwiftUI
-import MusicKit
 import MediaPlayer
 import AVKit
 import CoreImage
@@ -89,10 +88,10 @@ struct NowPlayingView: View {
             .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 10)
         }
         .task(id: np.currentID) {
-            await backdrop.load(np.artwork)
+            await backdrop.load(np.current)
             lyricsLoaded = false; lyrics = LyricsResult()
-            guard onlineLyrics, let song = np.song else { lyricsLoaded = true; return }
-            lyrics = await LyricsService.fetch(title: song.title, artist: song.artistName, album: song.albumTitle, duration: song.duration ?? 0)
+            guard onlineLyrics, let t = np.current else { lyricsLoaded = true; return }
+            lyrics = await LyricsService.fetch(title: t.title, artist: t.artist, album: t.album, duration: t.duration ?? np.duration)
             lyricsLoaded = true
         }
         .sheet(isPresented: $showSound) { SoundSheet().presentationDetents([.medium, .large]) }
@@ -101,7 +100,7 @@ struct NowPlayingView: View {
     private var artPane: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
-            Art(artwork: np.artwork, size: side, radius: 22)
+            Art(track: np.current, size: side, radius: 22)
                 .shadow(color: .black.opacity(0.55), radius: 40, y: 24)
                 .scaleEffect(np.isPlaying ? 1 : 0.86)
                 .animation(.spring(response: 0.55, dampingFraction: 0.7), value: np.isPlaying)
@@ -168,7 +167,7 @@ struct LyricsPane: View {
 struct QueuePane: View {
     @EnvironmentObject var np: NowPlaying
     var body: some View {
-        let entries = Array(np.player.queue.entries)
+        let entries = np.queue
         if entries.isEmpty {
             EmptyNote(icon: "list.bullet", text: "Nothing up next.")
         } else {
@@ -177,16 +176,16 @@ struct QueuePane: View {
                     ForEach(entries) { e in
                         Button { np.jump(to: e) } label: {
                             HStack(spacing: 12) {
-                                Art(artwork: e.artwork, size: 46, radius: 8)
+                                Art(track: e, size: 46, radius: 8)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(e.title).font(.body.weight(.semibold)).lineLimit(1)
-                                        .foregroundStyle(e.id == np.entry?.id ? Color.zAccent : .white)
-                                    if let s = e.subtitle { Text(s).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                                        .foregroundStyle(e.id == np.currentID ? Color.zAccent : .white)
+                                    if !e.artist.isEmpty { Text(e.artist).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                 }
                                 Spacer()
                             }
                             .padding(8)
-                            .background(e.id == np.entry?.id ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(e.id == np.currentID ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -282,13 +281,31 @@ final class Backdrop: ObservableObject {
     private var last: URL?
     private static let ctx = CIContext()
 
-    func load(_ artwork: Artwork?) async {
-        if let c = artwork?.backgroundColor { color = Color(cgColor: c) }
-        guard let url = artwork?.url(width: 48, height: 48), url != last else { return }
-        last = url
-        guard url.scheme == "https" || url.scheme == "http",
-              let (data, _) = try? await URLSession.shared.data(from: url), let ui = UIImage(data: data) else { image = nil; return }
-        image = Self.soften(ui)
+    private var lastID: String?
+
+    func load(_ track: ZTrack?) async {
+        guard let track, track.id != lastID else { return }
+        lastID = track.id
+        var small: UIImage?
+        if let url = track.artURL(16) {
+            if url == last { return }
+            last = url
+            if let (data, _) = try? await URLSession.shared.data(from: url) { small = UIImage(data: data) }
+        } else {
+            small = track.item?.artwork?.image(at: CGSize(width: 64, height: 64))
+        }
+        guard let small else { image = nil; color = .black; return }
+        image = Self.soften(small)
+        if let avg = Self.average(small) { color = avg }
+    }
+
+    /// The artwork's average colour, for the light behind it.
+    static func average(_ img: UIImage) -> Color? {
+        guard let ci = CIImage(image: img) else { return nil }
+        let out = ci.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: ci.extent)])
+        var px = [UInt8](repeating: 0, count: 4)
+        ctx.render(out, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        return Color(red: Double(px[0]) / 255, green: Double(px[1]) / 255, blue: Double(px[2]) / 255)
     }
 
     static func soften(_ img: UIImage) -> UIImage? {

@@ -1,8 +1,10 @@
 // Ziam for iPhone — app state, Apple Music access and the player.
-// Full songs come from the listener's Apple Music subscription through MusicKit's ApplicationMusicPlayer:
-// they keep playing in the background and on the Lock Screen, with the system's controls.
+// Full songs come from the listener's Apple Music subscription through the iPhone's own music player
+// (MediaPlayer's application queue player): they keep playing in the background and on the Lock Screen,
+// with the system's controls. It needs no developer account, only the listener's permission.
 import SwiftUI
-import MusicKit
+import MediaPlayer
+import StoreKit
 import Combine
 
 extension Color {
@@ -12,108 +14,156 @@ extension Color {
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var auth: MusicAuthorization.Status = MusicAuthorization.currentStatus
+    @Published var auth: MPMediaLibraryAuthorizationStatus = MPMediaLibrary.authorizationStatus()
     @Published var canPlay = false
     @Published var canSubscribe = false
-    @Published var showOffer = false
+    @Published var capsKnown = false
     @Published var showNowPlaying = false
     @Published var message: String?
 
-    let player = ApplicationMusicPlayer.shared
-    private var watching = false
+    var authorized: Bool { auth == .authorized }
 
-    init() { if auth == .authorized { watchSubscription() } }
+    init() { if authorized { Task { await refresh() } } }
 
     func requestAccess() async {
-        auth = await MusicAuthorization.request()
-        if auth == .authorized { watchSubscription() }
+        auth = await withCheckedContinuation { c in MPMediaLibrary.requestAuthorization { c.resume(returning: $0) } }
+        if authorized { await refresh() }
     }
 
-    private func watchSubscription() {
-        if watching { return }
-        watching = true
-        Task {
-            for await sub in MusicSubscription.subscriptionUpdates {
-                canPlay = sub.canPlayCatalogContent
-                canSubscribe = sub.canBecomeSubscriber
+    /// What the listener's Apple Music account can do, and its country.
+    func refresh() async {
+        let caps: SKCloudServiceCapability? = await withCheckedContinuation { c in
+            SKCloudServiceController().requestCapabilities { caps, err in c.resume(returning: err == nil ? caps : nil) }
+        }
+        if let caps {
+            canPlay = caps.contains(.musicCatalogPlayback)
+            canSubscribe = caps.contains(.musicCatalogSubscriptionEligible)
+            capsKnown = true
+        }
+        await Store.loadCountry()
+    }
+
+    /// Plays songs, starting at one of them.
+    func play(_ tracks: [ZTrack], startingAt start: ZTrack? = nil, shuffle: Bool = false) {
+        guard !tracks.isEmpty else { return }
+        let needsCatalog = tracks.contains { $0.item == nil }
+        if needsCatalog && capsKnown && !canPlay {
+            if canSubscribe { showOffer() } else { message = String(localized: "An Apple Music subscription is needed to play full songs.") }
+            return
+        }
+        NowPlaying.shared.start(tracks, at: start, shuffle: shuffle) { [weak self] in
+            self?.message = String(localized: "This song can’t be played right now.")
+        }
+    }
+
+    /// Apple's own "Try Apple Music" sheet.
+    func showOffer() {
+        let vc = SKCloudServiceSetupViewController()
+        vc.load(options: [.action: SKCloudServiceSetupAction.subscribe, .messageIdentifier: SKCloudServiceSetupMessageIdentifier.playMusic]) { ok, _ in
+            guard ok else { return }
+            DispatchQueue.main.async {
+                let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+                var top = root
+                while let p = top?.presentedViewController { top = p }
+                top?.present(vc, animated: true)
             }
         }
     }
-
-    /// Plays a list of songs (or tracks), starting at one of them.
-    func play<S: Sequence, T: PlayableMusicItem>(_ items: S, startingAt item: T? = nil, shuffle: Bool = false) where S.Element == T {
-        guard canPlay else {
-            if canSubscribe { showOffer = true } else { message = String(localized: "An Apple Music subscription is needed to play full songs.") }
-            return
-        }
-        player.state.shuffleMode = shuffle ? .songs : .off
-        player.queue = ApplicationMusicPlayer.Queue(for: items, startingAt: item)
-        Task {
-            do { try await player.play() } catch { message = error.localizedDescription }
-        }
-    }
-
-    func play(station: Station) { play([station], startingAt: station) }
 }
 
-/// Live view of the player for the mini player and Now Playing (time is polled, the rest is observed).
+/// The player and what it's playing, for the mini player and Now Playing.
 @MainActor
 final class NowPlaying: ObservableObject {
     static let shared = NowPlaying()
-    let player = ApplicationMusicPlayer.shared
+    let player = MPMusicPlayerController.applicationQueuePlayer
     @Published var time: TimeInterval = 0
+    @Published private(set) var queue: [ZTrack] = []
+    @Published private(set) var current: ZTrack?
+    @Published private(set) var isPlaying = false
+    @Published private(set) var shuffleOn = false
+    @Published private(set) var repeatMode: MPMusicRepeatMode = .none
     private var bag = Set<AnyCancellable>()
     private var timer: Timer?
 
     private init() {
-        player.state.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)
-        player.queue.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)
+        player.beginGeneratingPlaybackNotifications()
+        let nc = NotificationCenter.default
+        nc.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange, object: player)
+            .merge(with: nc.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange, object: player))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.sync() }
+            .store(in: &bag)
+        shuffleOn = player.shuffleMode == .songs
+        repeatMode = player.repeatMode == .default ? .none : player.repeatMode
+        sync()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
-                let t = self.player.playbackTime
-                if abs(t - self.time) > 0.05 { self.time = t }
+                guard let self, self.current != nil else { return }
+                let t = self.player.currentPlaybackTime
+                if t.isFinite, abs(t - self.time) > 0.05 { self.time = t }
             }
         }
     }
 
-    var entry: MusicPlayer.Queue.Entry? { player.queue.currentEntry }
-    var isPlaying: Bool { player.state.playbackStatus == .playing }
-    var title: String { entry?.title ?? "" }
-    var artist: String { entry?.subtitle ?? "" }
-    var artwork: Artwork? { entry?.artwork }
-    var song: Song? { if case .song(let s)? = entry?.item { return s }; return nil }
-    var duration: TimeInterval { song?.duration ?? 0 }
-    var currentID: MusicItemID? {
-        switch entry?.item {
-        case .song(let s)?: return s.id
-        case .musicVideo(let v)?: return v.id
-        default: return nil
+    private func sync() {
+        isPlaying = player.playbackState == .playing
+        guard let item = player.nowPlayingItem else { return }
+        let sid = item.playbackStoreID
+        if let t = queue.first(where: { ($0.storeID != nil && $0.storeID == sid) || $0.item?.persistentID == item.persistentID && item.persistentID != 0 }) {
+            if current?.id != t.id { current = t }
+        } else if current?.storeID != sid || sid.isEmpty {
+            var t = ZTrack(item: item)
+            if t.title.isEmpty, let c = current { t = c }
+            current = t
         }
     }
-    var shuffleOn: Bool { player.state.shuffleMode == .songs }
-    var repeatMode: MusicPlayer.RepeatMode { player.state.repeatMode ?? .none }
 
-    func toggle() {
-        if isPlaying { player.pause() } else { Task { try? await player.play() } }
+    func start(_ tracks: [ZTrack], at start: ZTrack?, shuffle: Bool, failed: @escaping () -> Void) {
+        queue = tracks
+        if tracks.allSatisfy({ $0.item != nil }) {
+            let d = MPMusicPlayerMediaItemQueueDescriptor(itemCollection: MPMediaItemCollection(items: tracks.compactMap(\.item)))
+            d.startItem = start?.item
+            player.setQueue(with: d)
+        } else {
+            let d = MPMusicPlayerStoreQueueDescriptor(storeIDs: tracks.compactMap(\.storeID))
+            d.startItemID = start?.storeID
+            player.setQueue(with: d)
+        }
+        player.shuffleMode = shuffle ? .songs : .off
+        shuffleOn = shuffle
+        current = start ?? (shuffle ? nil : tracks.first)
+        time = 0
+        player.prepareToPlay { [weak self] error in
+            DispatchQueue.main.async {
+                if error != nil { failed(); return }
+                self?.player.play()
+                self?.sync()
+            }
+        }
     }
-    func next() { Task { try? await player.skipToNextEntry() } }
-    func previous() {
-        if time > 3 { player.restartCurrentEntry() } else { Task { try? await player.skipToPreviousEntry() } }
+
+    var title: String { current?.title ?? "" }
+    var artist: String { current?.artist ?? "" }
+    var currentID: String? { current?.id }
+    var duration: TimeInterval {
+        let d = player.nowPlayingItem?.playbackDuration ?? 0
+        return d > 0 ? d : current?.duration ?? 0
     }
-    func seek(_ t: TimeInterval) { player.playbackTime = t; time = t }
-    func toggleShuffle() { player.state.shuffleMode = shuffleOn ? .off : .songs }
+
+    func toggle() { if isPlaying { player.pause() } else { player.play() } }
+    func next() { player.skipToNextItem() }
+    func previous() { if time > 3 { player.skipToBeginning() } else { player.skipToPreviousItem() } }
+    func seek(_ t: TimeInterval) { player.currentPlaybackTime = t; time = t }
+    func toggleShuffle() { shuffleOn.toggle(); player.shuffleMode = shuffleOn ? .songs : .off }
     func cycleRepeat() {
         switch repeatMode {
-        case .none: player.state.repeatMode = .all
-        case .all: player.state.repeatMode = .one
-        default: player.state.repeatMode = MusicPlayer.RepeatMode.none
+        case .none: repeatMode = .all
+        case .all: repeatMode = .one
+        default: repeatMode = .none
         }
+        player.repeatMode = repeatMode
     }
-    func jump(to entry: MusicPlayer.Queue.Entry) {
-        player.queue.currentEntry = entry
-        Task { try? await player.play() }
-    }
+    func jump(to t: ZTrack) { start(queue, at: t, shuffle: false) {} }
 }
 
 // MARK: - Lyrics (LRCLIB, the open lyrics library)

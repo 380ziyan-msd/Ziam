@@ -1,5 +1,5 @@
 import SwiftUI
-import MusicKit
+import MediaPlayer
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
@@ -21,7 +21,7 @@ struct SettingsView: View {
                 row(icon: "music.note", color: .pink, title: Text("Subscription"),
                     detail: model.canPlay ? Text("Active") : Text("Not active"))
                 if !model.canPlay && model.canSubscribe {
-                    Button { model.showOffer = true } label: { row(icon: "sparkles", color: .orange, title: Text("Try Apple Music"), detail: nil) }
+                    Button { model.showOffer() } label: { row(icon: "sparkles", color: .orange, title: Text("Try Apple Music"), detail: nil) }
                 }
             }
 

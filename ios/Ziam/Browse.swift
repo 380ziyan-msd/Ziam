@@ -1,13 +1,15 @@
 import SwiftUI
-import MusicKit
+import MediaPlayer
 
 // MARK: - Home
 
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
-    @State private var viral: [Playlist] = []
-    @State private var recs: [MusicPersonalRecommendation] = []
-    @State private var top: [Song] = []
+    @State private var viral: [ZTrack] = []
+    @State private var albums: [ZAlbum] = []
+    @State private var recent: [ZTrack] = []
+    @State private var playlists: [LibCollection] = []
+    @State private var top: [ZTrack] = []
     @State private var loaded = false
 
     private var greeting: Text {
@@ -28,12 +30,17 @@ struct HomeView: View {
 
                 if !viral.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: Text("Viral on TikTok"), subtitle: Text("The songs blowing up right now"))
+                        HStack(alignment: .lastTextBaseline) {
+                            SectionHeader(title: Text("Viral on TikTok"), subtitle: Text("The songs blowing up right now"))
+                            Button { model.play(viral) } label: { Text("Play All").font(.subheadline.weight(.semibold)) }
+                                .padding(.trailing, 20)
+                        }
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(alignment: .top, spacing: 14) {
-                                ForEach(Array(viral.enumerated()), id: \.element.id) { i, p in
-                                    NavigationLink(value: p) { Tile(artwork: p.artwork, title: p.name, subtitle: p.curatorName, badge: i < 3 ? "🔥" : nil) }
-                                        .buttonStyle(.plain)
+                                ForEach(Array(viral.enumerated()), id: \.element.id) { i, t in
+                                    Button { model.play(viral, startingAt: t) } label: {
+                                        Tile(url: t.artURL(150), title: t.title, subtitle: t.artist, badge: i < 3 ? "🔥 \(i + 1)" : nil)
+                                    }.buttonStyle(.plain)
                                 }
                             }
                             .padding(.horizontal, 20)
@@ -41,17 +48,33 @@ struct HomeView: View {
                     }
                 }
 
-                ForEach(recs) { rec in
-                    if !rec.items.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader(title: Text(verbatim: rec.title ?? ""))
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(alignment: .top, spacing: 14) {
-                                    ForEach(rec.items) { item in RecTile(item: item) }
+                if !recent.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: Text("Recently Added"))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 14) {
+                                ForEach(recent) { t in
+                                    Button { model.play(recent, startingAt: t) } label: {
+                                        Tile(url: nil, item: t.item, title: t.title, subtitle: t.artist)
+                                    }.buttonStyle(.plain)
                                 }
-                                .padding(.horizontal, 20)
                             }
+                            .padding(.horizontal, 20)
                         }
+                    }
+                }
+
+                if !playlists.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: Text("Your Playlists"))
+                        HRow(items: playlists) { p in Tile(url: nil, item: p.cover, title: p.title, subtitle: p.subtitle) }
+                    }
+                }
+
+                if !albums.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: Text("Top Albums"), subtitle: Text("Most played on Apple Music"))
+                        HRow(items: albums) { a in Tile(url: artURL(from: a.art, 150), title: a.title, subtitle: a.artist) }
                     }
                 }
 
@@ -59,11 +82,8 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionHeader(title: Text("Top Songs"), subtitle: Text("Most played on Apple Music"))
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(top.prefix(25).enumerated()), id: \.element.id) { i, s in
-                                Button { model.play(top, startingAt: s) } label: {
-                                    SongRow(id: s.id, artwork: s.artwork, title: s.title, subtitle: s.artistName, duration: s.duration)
-                                }
-                                .buttonStyle(.plain)
+                            ForEach(top.prefix(30)) { t in
+                                Button { model.play(top, startingAt: t) } label: { SongRow(track: t) }.buttonStyle(.plain)
                             }
                         }
                     }
@@ -77,48 +97,15 @@ struct HomeView: View {
     }
 
     private func load() async {
-        async let v = Self.loadViral()
-        async let r = Self.loadRecs()
-        async let t = Self.loadTop()
-        let (vv, rr, tt) = await (v, r, t)
-        viral = vv; recs = rr; top = tt; loaded = true
-    }
-
-    static func loadViral() async -> [Playlist] {
-        var req = MusicCatalogSearchRequest(term: "TikTok", types: [Playlist.self])
-        req.limit = 12
-        guard let res = try? await req.response() else { return [] }
-        let all = Array(res.playlists)
-        return all.filter { $0.curatorName == "Apple Music" } + all.filter { $0.curatorName != "Apple Music" }
-    }
-
-    static func loadRecs() async -> [MusicPersonalRecommendation] {
-        let req = MusicPersonalRecommendationsRequest()
-        guard let res = try? await req.response() else { return [] }
-        return Array(res.recommendations.prefix(6))
-    }
-
-    static func loadTop() async -> [Song] {
-        let req = MusicCatalogChartsRequest(kinds: [.mostPlayed], types: [Song.self])
-        guard let res = try? await req.response() else { return [] }
-        return Array(res.songCharts.first?.items ?? [])
-    }
-}
-
-struct RecTile: View {
-    @EnvironmentObject var model: AppModel
-    let item: MusicPersonalRecommendation.Item
-    var body: some View {
-        switch item {
-        case .album(let a):
-            NavigationLink(value: a) { Tile(artwork: a.artwork, title: a.title, subtitle: a.artistName) }.buttonStyle(.plain)
-        case .playlist(let p):
-            NavigationLink(value: p) { Tile(artwork: p.artwork, title: p.name, subtitle: p.curatorName) }.buttonStyle(.plain)
-        case .station(let s):
-            Button { model.play(station: s) } label: { Tile(artwork: s.artwork, title: s.name, subtitle: String(localized: "Station")) }.buttonStyle(.plain)
-        @unknown default:
-            EmptyView()
-        }
+        await Store.loadCountry()
+        let lib = Store.library()
+        recent = Store.recentlyAdded()
+        playlists = Array(lib.playlists.prefix(12))
+        async let t = Store.topSongs()
+        async let a = Store.topAlbums()
+        let (tt, aa) = await (t, a)
+        top = tt; albums = aa; loaded = true
+        viral = await Store.viral()
     }
 }
 
@@ -127,12 +114,11 @@ struct RecTile: View {
 struct SearchView: View {
     @EnvironmentObject var model: AppModel
     @State private var query = ""
-    @State private var songs: [Song] = []
-    @State private var albums: [Album] = []
-    @State private var artists: [Artist] = []
-    @State private var playlists: [Playlist] = []
+    @State private var songs: [ZTrack] = []
+    @State private var albums: [ZAlbum] = []
+    @State private var artists: [ZArtist] = []
     @State private var searching = false
-    private let ideas = ["Aya Nakamura", "Werenoi", "Tiakola", "Drake", "Rap français", "Afrobeats", "Chill", "Hits 2026"]
+    private let ideas = ["Aya Nakamura", "Werenoi", "Tiakola", "Drake", "Ninho", "Burna Boy", "SZA", "Gims"]
 
     var body: some View {
         ScrollView {
@@ -142,38 +128,23 @@ struct SearchView: View {
                     FlowChips(items: ideas) { query = $0 }.padding(.horizontal, 20)
                 } else if searching && songs.isEmpty {
                     LoadingView()
-                } else if !searching && songs.isEmpty && albums.isEmpty && artists.isEmpty {
+                } else if !searching && songs.isEmpty {
                     EmptyNote(icon: "magnifyingglass", text: "No results")
                 } else {
                     if !artists.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 16) {
-                                ForEach(artists) { a in
-                                    NavigationLink(value: a) {
-                                        VStack(spacing: 6) {
-                                            Art(artwork: a.artwork, size: 92, radius: 46)
-                                            Text(a.name).font(.caption.weight(.semibold)).lineLimit(1)
-                                        }.frame(width: 96)
-                                    }.buttonStyle(.plain)
-                                }
-                            }.padding(.horizontal, 20)
-                        }
+                        HRow(items: artists) { a in Tile(url: artURL(from: a.art, 92), title: a.name, size: 92, round: true) }
                     }
                     if !songs.isEmpty {
                         SectionHeader(title: Text("Songs"))
-                        ForEach(songs) { s in
-                            Button { model.play(songs, startingAt: s) } label: {
-                                SongRow(id: s.id, artwork: s.artwork, title: s.title, subtitle: s.artistName, duration: s.duration)
-                            }.buttonStyle(.plain)
+                        LazyVStack(spacing: 0) {
+                            ForEach(songs) { t in
+                                Button { model.play(songs, startingAt: t) } label: { SongRow(track: t) }.buttonStyle(.plain)
+                            }
                         }
                     }
                     if !albums.isEmpty {
                         SectionHeader(title: Text("Albums"))
-                        HRow(items: albums) { a in Tile(artwork: a.artwork, title: a.title, subtitle: a.artistName) }
-                    }
-                    if !playlists.isEmpty {
-                        SectionHeader(title: Text("Playlists"))
-                        HRow(items: playlists) { p in Tile(artwork: p.artwork, title: p.name, subtitle: p.curatorName) }
+                        HRow(items: albums) { a in Tile(url: artURL(from: a.art, 150), title: a.title, subtitle: a.artist) }
                     }
                 }
             }
@@ -182,7 +153,7 @@ struct SearchView: View {
         .navigationTitle(Text("Search"))
         .searchable(text: $query, prompt: Text("Songs, artists, albums"))
         .task(id: query) {
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
             await search()
         }
@@ -190,13 +161,12 @@ struct SearchView: View {
 
     private func search() async {
         let term = query.trimmingCharacters(in: .whitespaces)
-        guard !term.isEmpty else { songs = []; albums = []; artists = []; playlists = []; return }
+        guard !term.isEmpty else { songs = []; albums = []; artists = []; return }
         searching = true
         defer { searching = false }
-        var req = MusicCatalogSearchRequest(term: term, types: [Song.self, Album.self, Artist.self, Playlist.self])
-        req.limit = 25
-        guard let res = try? await req.response(), term == query.trimmingCharacters(in: .whitespaces) else { return }
-        songs = Array(res.songs); albums = Array(res.albums); artists = Array(res.artists.prefix(10)); playlists = Array(res.playlists.prefix(12))
+        let res = await Store.search(term)
+        guard term == query.trimmingCharacters(in: .whitespaces) else { return }
+        songs = res.songs; albums = res.albums; artists = res.artists
     }
 }
 
@@ -215,15 +185,15 @@ struct FlowChips: View {
     }
 }
 
-// MARK: - Library
+// MARK: - Library (the iPhone's music library)
 
 struct LibraryView: View {
     enum Kind: String, CaseIterable { case playlists, albums, songs }
     @EnvironmentObject var model: AppModel
     @State private var kind: Kind = .playlists
-    @State private var playlists: [Playlist] = []
-    @State private var albums: [Album] = []
-    @State private var songs: [Song] = []
+    @State private var playlists: [LibCollection] = []
+    @State private var albums: [LibCollection] = []
+    @State private var songs: [ZTrack] = []
     @State private var loaded = false
 
     var body: some View {
@@ -240,20 +210,18 @@ struct LibraryView: View {
                 switch kind {
                 case .playlists:
                     if loaded && playlists.isEmpty { EmptyNote(icon: "music.note.list", text: "Your Apple Music playlists appear here.") }
-                    Grid2(items: playlists) { p, w in Tile(artwork: p.artwork, title: p.name, subtitle: p.curatorName, size: w) }
+                    Grid2(items: playlists) { p, w in Tile(url: nil, item: p.cover, title: p.title, subtitle: p.subtitle, size: w) }
                 case .albums:
                     if loaded && albums.isEmpty { EmptyNote(icon: "square.stack", text: "Albums you add in Apple Music appear here.") }
-                    Grid2(items: albums) { a, w in Tile(artwork: a.artwork, title: a.title, subtitle: a.artistName, size: w) }
+                    Grid2(items: albums) { a, w in Tile(url: nil, item: a.cover, title: a.title, subtitle: a.subtitle, size: w) }
                 case .songs:
                     if loaded && songs.isEmpty { EmptyNote(icon: "music.note", text: "Songs you add in Apple Music appear here.") }
                     if !songs.isEmpty {
                         PlayButtons(play: { model.play(songs) }, shuffle: { model.play(songs, shuffle: true) })
                     }
                     LazyVStack(spacing: 0) {
-                        ForEach(songs) { s in
-                            Button { model.play(songs, startingAt: s) } label: {
-                                SongRow(id: s.id, artwork: s.artwork, title: s.title, subtitle: s.artistName, duration: s.duration)
-                            }.buttonStyle(.plain)
+                        ForEach(songs) { t in
+                            Button { model.play(songs, startingAt: t) } label: { SongRow(track: t) }.buttonStyle(.plain)
                         }
                     }
                 }
@@ -261,21 +229,13 @@ struct LibraryView: View {
             .padding(.vertical, 12)
         }
         .navigationTitle(Text("Library"))
-        .refreshable { await load() }
-        .task { if !loaded { await load() } }
+        .refreshable { load() }
+        .task { if !loaded { load() } }
     }
 
-    private func load() async {
-        let p: MusicLibraryRequest<Playlist> = { var r = MusicLibraryRequest<Playlist>(); r.limit = 200; return r }()
-        let a: MusicLibraryRequest<Album> = { var r = MusicLibraryRequest<Album>(); r.limit = 200; return r }()
-        let s: MusicLibraryRequest<Song> = { var r = MusicLibraryRequest<Song>(); r.limit = 300; return r }()
-        async let pr = try? p.response()
-        async let ar = try? a.response()
-        async let sr = try? s.response()
-        let (pp, aa, ss) = await (pr, ar, sr)
-        playlists = pp.map { Array($0.items) } ?? []
-        albums = aa.map { Array($0.items) } ?? []
-        songs = ss.map { Array($0.items) } ?? []
+    private func load() {
+        let lib = Store.library()
+        playlists = lib.playlists; albums = lib.albums; songs = lib.songs
         loaded = true
     }
 }
@@ -283,12 +243,13 @@ struct LibraryView: View {
 // MARK: - Album, playlist, artist
 
 struct CollectionHeader: View {
-    let artwork: Artwork?
+    var url: URL?
+    var item: MPMediaItem?
     let title: String
     let subtitle: String?
     var body: some View {
         VStack(spacing: 10) {
-            Art(artwork: artwork, size: 250, radius: 20).shadow(color: .black.opacity(0.5), radius: 30, y: 18)
+            Art(url: url, item: item, size: 250, radius: 20).shadow(color: .black.opacity(0.5), radius: 30, y: 18)
             Text(title).font(.title2.bold()).multilineTextAlignment(.center)
             if let subtitle { Text(subtitle).font(.headline).foregroundStyle(Color.zAccent).multilineTextAlignment(.center) }
         }
@@ -296,75 +257,68 @@ struct CollectionHeader: View {
     }
 }
 
+/// An album from the Apple Music catalogue.
 struct AlbumView: View {
     @EnvironmentObject var model: AppModel
-    let album: Album
-    @State private var tracks: [Track] = []
+    let album: ZAlbum
+    @State private var tracks: [ZTrack] = []
     @State private var loaded = false
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                CollectionHeader(artwork: album.artwork, title: album.title, subtitle: album.artistName)
+                CollectionHeader(url: artURL(from: album.art, 250), title: album.title, subtitle: album.artist)
                 PlayButtons(play: { model.play(tracks) }, shuffle: { model.play(tracks, shuffle: true) })
                 if !loaded { LoadingView() }
                 LazyVStack(spacing: 0) {
                     ForEach(Array(tracks.enumerated()), id: \.element.id) { i, t in
-                        Button { model.play(tracks, startingAt: t) } label: {
-                            SongRow(id: t.id, artwork: nil, title: t.title, subtitle: nil, duration: t.duration, number: i + 1)
-                        }.buttonStyle(.plain)
+                        Button { model.play(tracks, startingAt: t) } label: { SongRow(track: t, number: i + 1) }.buttonStyle(.plain)
                     }
                 }
+                if let y = album.year { Text(verbatim: y).font(.footnote).foregroundStyle(.secondary) }
             }
             .padding(.bottom, 20)
         }
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if let full = try? await album.with([.tracks]) { tracks = Array(full.tracks ?? []) }
-            loaded = true
+            if !loaded { tracks = await Store.albumTracks(album.id); loaded = true }
         }
     }
 }
 
-struct PlaylistView: View {
+/// A playlist or album from the iPhone's library.
+struct CollectionView: View {
     @EnvironmentObject var model: AppModel
-    let playlist: Playlist
-    @State private var tracks: [Track] = []
-    @State private var loaded = false
+    let collection: LibCollection
     var body: some View {
+        let tracks = collection.tracks
         ScrollView {
             VStack(spacing: 18) {
-                CollectionHeader(artwork: playlist.artwork, title: playlist.name, subtitle: playlist.curatorName)
+                CollectionHeader(item: collection.cover, title: collection.title, subtitle: collection.subtitle)
                 PlayButtons(play: { model.play(tracks) }, shuffle: { model.play(tracks, shuffle: true) })
-                if !loaded { LoadingView() }
                 LazyVStack(spacing: 0) {
                     ForEach(tracks) { t in
-                        Button { model.play(tracks, startingAt: t) } label: {
-                            SongRow(id: t.id, artwork: t.artwork, title: t.title, subtitle: t.artistName, duration: t.duration)
-                        }.buttonStyle(.plain)
+                        Button { model.play(tracks, startingAt: t) } label: { SongRow(track: t) }.buttonStyle(.plain)
                     }
                 }
             }
             .padding(.bottom, 20)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            if let full = try? await playlist.with([.tracks]) { tracks = Array(full.tracks ?? []) }
-            loaded = true
-        }
     }
 }
 
 struct ArtistView: View {
     @EnvironmentObject var model: AppModel
-    let artist: Artist
-    @State private var top: [Song] = []
-    @State private var albums: [Album] = []
+    let artist: ZArtist
+    @State private var top: [ZTrack] = []
+    @State private var albums: [ZAlbum] = []
     @State private var loaded = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(spacing: 10) {
-                    Art(artwork: artist.artwork, size: 190, radius: 95).shadow(color: .black.opacity(0.5), radius: 26, y: 14)
+                    Art(url: artURL(from: albums.first?.art ?? artist.art, 190), size: 190, radius: 95)
+                        .shadow(color: .black.opacity(0.5), radius: 26, y: 14)
                     Text(artist.name).font(.largeTitle.bold()).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -373,58 +327,46 @@ struct ArtistView: View {
                 if !top.isEmpty {
                     SectionHeader(title: Text("Top Songs"))
                     LazyVStack(spacing: 0) {
-                        ForEach(top.prefix(10)) { s in
-                            Button { model.play(top, startingAt: s) } label: {
-                                SongRow(id: s.id, artwork: s.artwork, title: s.title, subtitle: s.albumTitle, duration: s.duration)
-                            }.buttonStyle(.plain)
+                        ForEach(top.prefix(10)) { t in
+                            Button { model.play(top, startingAt: t) } label: { SongRow(track: t, subtitle: t.album) }.buttonStyle(.plain)
                         }
                     }
                 }
                 if !albums.isEmpty {
                     SectionHeader(title: Text("Albums"))
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 14) {
-                            ForEach(albums) { a in
-                                NavigationLink(value: a) { Tile(artwork: a.artwork, title: a.title, subtitle: a.releaseDate.map { String(Calendar.current.component(.year, from: $0)) }) }
-                                    .buttonStyle(.plain)
-                            }
-                        }.padding(.horizontal, 20)
-                    }
+                    HRow(items: albums) { a in Tile(url: artURL(from: a.art, 150), title: a.title, subtitle: a.year) }
                 }
             }
             .padding(.vertical, 12)
         }
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if let full = try? await artist.with([.topSongs, .albums]) {
-                top = Array(full.topSongs ?? []); albums = Array(full.albums ?? [])
-            }
-            loaded = true
+            if !loaded { let r = await Store.artist(artist.id); top = r.top; albums = r.albums; loaded = true }
         }
     }
 }
 
-/// A horizontal row of tiles that open the item's page (keeps the item's real type for navigation).
-struct HRow<Item: MusicItem & Hashable, Label: View>: View {
+/// A horizontal row of tiles that open the item's page.
+struct HRow<Item: Identifiable & Hashable, Label: View>: View {
     let items: [Item]
     @ViewBuilder let label: (Item) -> Label
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(items, id: \.id) { it in NavigationLink(value: it) { label(it) }.buttonStyle(.plain) }
+                ForEach(items) { it in NavigationLink(value: it) { label(it) }.buttonStyle(.plain) }
             }.padding(.horizontal, 20)
         }
     }
 }
 
 /// Two-column grid of tiles.
-struct Grid2<Item: MusicItem & Hashable, Label: View>: View {
+struct Grid2<Item: Identifiable & Hashable, Label: View>: View {
     let items: [Item]
     @ViewBuilder let label: (Item, CGFloat) -> Label
     var body: some View {
         let w = (UIScreen.main.bounds.width - 54) / 2
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
-            ForEach(items, id: \.id) { it in NavigationLink(value: it) { label(it, w) }.buttonStyle(.plain) }
+            ForEach(items) { it in NavigationLink(value: it) { label(it, w) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 20)
     }

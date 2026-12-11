@@ -1,5 +1,5 @@
 import SwiftUI
-import MusicKit
+import MediaPlayer
 
 @main
 struct ZiamApp: App {
@@ -17,14 +17,16 @@ struct ZiamApp: App {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         Group {
-            if model.auth == .authorized { MainTabs() } else { WelcomeView() }
+            if model.authorized { MainTabs() } else { WelcomeView() }
         }
-        .animation(.easeInOut(duration: 0.4), value: model.auth == .authorized)
+        .animation(.easeInOut(duration: 0.4), value: model.authorized)
         .alert(item: Binding(get: { model.message.map { AlertText(text: $0) } }, set: { _ in model.message = nil })) { a in
             Alert(title: Text("Ziam"), message: Text(a.text))
         }
+        .onChange(of: phase) { _, p in if p == .active && model.authorized { Task { await model.refresh() } } }
     }
 }
 
@@ -82,7 +84,6 @@ struct MainTabs: View {
             Screen { LibraryView() }.tabItem { Label("Library", systemImage: "square.stack.fill") }
             Screen { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
-        .musicSubscriptionOffer(isPresented: $model.showOffer)
         .fullScreenCover(isPresented: $model.showNowPlaying) { NowPlayingView() }
     }
 }
@@ -93,9 +94,9 @@ struct Screen<Content: View>: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationDestination(for: Album.self) { AlbumView(album: $0) }
-                .navigationDestination(for: Playlist.self) { PlaylistView(playlist: $0) }
-                .navigationDestination(for: Artist.self) { ArtistView(artist: $0) }
+                .navigationDestination(for: ZAlbum.self) { AlbumView(album: $0) }
+                .navigationDestination(for: LibCollection.self) { CollectionView(collection: $0) }
+                .navigationDestination(for: ZArtist.self) { ArtistView(artist: $0) }
                 .background(Color.zBack.ignoresSafeArea())
         }
         .safeAreaInset(edge: .bottom) { MiniPlayer() }

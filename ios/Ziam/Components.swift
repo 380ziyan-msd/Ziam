@@ -1,37 +1,54 @@
 import SwiftUI
-import MusicKit
+import MediaPlayer
 
-/// Album art with a rounded, glassy frame; a soft placeholder when there is none.
+/// Album art with a rounded, glassy frame: from Apple (address) or the iPhone's library (item); a soft placeholder otherwise.
 struct Art: View {
-    let artwork: Artwork?
+    var url: URL?
+    var item: MPMediaItem?
     var size: CGFloat
     var radius: CGFloat = 12
+
+    init(url: URL?, item: MPMediaItem? = nil, size: CGFloat, radius: CGFloat = 12) {
+        self.url = url; self.item = item; self.size = size; self.radius = radius
+    }
+    init(track: ZTrack?, size: CGFloat, radius: CGFloat = 12) {
+        self.init(url: track?.artURL(size), item: track?.item, size: size, radius: radius)
+    }
+
     var body: some View {
         Group {
-            if let artwork {
-                ArtworkImage(artwork, width: size, height: size)
-            } else {
-                ZStack {
-                    LinearGradient(colors: [Color.zAccent.opacity(0.5), .purple.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: "music.note").font(.system(size: size * 0.32, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+            if let url {
+                AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
+                    if let img = phase.image { img.resizable().scaledToFill() } else { placeholder }
                 }
-            }
+            } else if let img = item?.artwork?.image(at: CGSize(width: size * 2, height: size * 2)) {
+                Image(uiImage: img).resizable().scaledToFill()
+            } else { placeholder }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 0.5))
     }
+
+    private var placeholder: some View {
+        ZStack {
+            LinearGradient(colors: [Color.zAccent.opacity(0.5), .purple.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: "music.note").font(.system(size: size * 0.32, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+        }
+    }
 }
 
 struct Tile: View {
-    let artwork: Artwork?
+    var url: URL?
+    var item: MPMediaItem?
     let title: String
     var subtitle: String?
     var size: CGFloat = 150
     var badge: String?
+    var round = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Art(artwork: artwork, size: size, radius: 14)
+        VStack(alignment: round ? .center : .leading, spacing: 6) {
+            Art(url: url, item: item, size: size, radius: round ? size / 2 : 14)
                 .overlay(alignment: .topLeading) {
                     if let badge {
                         Text(badge).font(.caption2.weight(.heavy)).padding(.horizontal, 7).padding(.vertical, 4)
@@ -61,25 +78,24 @@ struct SectionHeader: View {
 
 struct SongRow: View {
     @EnvironmentObject var np: NowPlaying
-    let id: MusicItemID
-    let artwork: Artwork?
-    let title: String
-    let subtitle: String?
-    var duration: TimeInterval?
+    let track: ZTrack
+    var subtitle: String?
     var number: Int?
     var body: some View {
         HStack(spacing: 12) {
             if let number { Text("\(number)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22) }
-            else { Art(artwork: artwork, size: 48, radius: 8) }
+            else { Art(track: track, size: 48, radius: 8) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).lineLimit(1)
-                    .foregroundStyle(np.currentID == id ? Color.zAccent : .primary)
-                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                Text(track.title).font(.body.weight(.medium)).lineLimit(1)
+                    .foregroundStyle(np.currentID == track.id ? Color.zAccent : .primary)
+                if let sub = subtitle ?? (number == nil ? track.artist : nil) {
+                    Text(sub).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
-            if np.currentID == id && np.isPlaying {
+            if np.currentID == track.id && np.isPlaying {
                 Image(systemName: "waveform").symbolEffect(.variableColor.iterative).foregroundStyle(Color.zAccent)
-            } else if let duration { Text(timeString(duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+            } else if let d = track.duration, d > 0 { Text(timeString(d)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
         }
         .contentShape(Rectangle())
         .padding(.horizontal, 20).padding(.vertical, 6)
@@ -123,9 +139,9 @@ struct MiniPlayer: View {
     @EnvironmentObject var np: NowPlaying
     @EnvironmentObject var model: AppModel
     var body: some View {
-        if np.entry != nil {
+        if np.current != nil {
             HStack(spacing: 12) {
-                Art(artwork: np.artwork, size: 44, radius: 9)
+                Art(track: np.current, size: 44, radius: 9)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(np.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text(np.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
