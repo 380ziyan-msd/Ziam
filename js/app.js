@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.4.1';
+const VERSION = '4.5.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -35,6 +35,7 @@ function fitIphoneScreen() {
 fitIphoneScreen();
 addEventListener('resize', fitIphoneScreen); addEventListener('orientationchange', () => setTimeout(fitIphoneScreen, 300));
 const COARSE = matchMedia('(pointer: coarse)').matches;
+if (COARSE) document.documentElement.classList.add('phone');
 if (IN_AND_APP) document.documentElement.classList.add('android-app');
 function showIosInstall() {
   if ($('.ios-sheet')) return;
@@ -153,6 +154,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const S = load('ziam.settings', clone(DEFAULT_SETTINGS));
 S.fullSongs = true; // every song plays complete — never a short preview
 // v3: the heavy effects that caused lag are now opt-in
+if (COARSE && !S.phoneCover) { S.phoneCover = true; S.npView = 'cover'; try { localStorage.setItem('ziam.settings', JSON.stringify(S)); } catch {} }
 if (!S.v3) { Object.assign(S, { v3: true, refract: false, grain: false, perf: 'smooth', fullSongs: true, sfx: true }); try { localStorage.setItem('ziam.settings', JSON.stringify(S)); } catch {} }
 // v4: better full-song matching (no karaoke / covers) — forget the old matches
 try { if (localStorage.getItem('ziam.ytv') !== '4') { localStorage.removeItem('ziam.yt'); localStorage.setItem('ziam.ytv', '4'); } } catch {}
@@ -1064,7 +1066,7 @@ function viewSound() {
   return `
   <h1 class="title">Sound Lab</h1><p class="lede">Shape every detail of your sound. Changes apply instantly.</p>
   ${fxLockHTML()}
-  <div class="lab">
+  <div class="lab${COARSE && !HAS_NATIVE_FX && state.mode === 'full' && state.current ? ' locked' : ''}">
     <div class="card span-12 reveal spk-card">
       <h3><span class="t"><i style="background:linear-gradient(135deg,#bf5af2,#ff375f)">${I.wave}</i>Speaker Map</span><small class="sub" style="margin:0">Touch any control below — the speakers light up where the sound changes</small></h3>
       <div id="spk-main">${speakerMapHTML(spkDevice())}</div>
@@ -1202,7 +1204,8 @@ function showHud() {
 }
 /** The YouTube player's audio can't be processed — say so plainly where it matters. */
 function fxLockHTML() {
-  return '';
+  if (!COARSE || HAS_NATIVE_FX || state.mode !== 'full' || !state.current) return '';
+  return `<div class="fx-lock lg-panel reveal"><div class="fx-lock-ico">🔒</div><div><b>Full songs can’t be reshaped on iPhone</b><small>On iPhone, YouTube plays full songs in its own sealed player: Safari doesn’t let any website change their bass, equalizer or volume. Every setting here works on Viral sounds and your own files.</small></div></div>`;
   // eslint-disable-next-line no-unreachable
   if (state.mode !== 'full' || !state.current) return '';
   const canSwitch = state.current.kind === 'preview';
@@ -1736,6 +1739,7 @@ function updateBadge() {
   const v = $('#np-view');
   if (v) { v.hidden = state.mode !== 'full'; v.querySelector('span').textContent = S.npView === 'cover' ? 'Album Cover' : 'Video'; v.classList.toggle('on', S.npView !== 'cover'); }
   document.body.classList.toggle('cover-view', S.npView === 'cover');
+  document.body.classList.toggle('full-song', state.mode === 'full');
 }
 function toggleNpView() {
   S.npView = S.npView === 'cover' ? 'video' : 'cover'; saveSettings(); updateBadge(); placeYT();
@@ -2063,9 +2067,16 @@ const syncQuickChips = () => $$('.np-quick [data-fx]').forEach((c) => { const k 
 let frame = 0;
 let lastFrame = 0;
 function loop(now = 0) {
-  requestAnimationFrame(loop);
-  if (document.hidden) return;
-  if (COARSE && now - lastFrame < 32) return;
+  if (document.hidden) { setTimeout(() => requestAnimationFrame(loop), 1000); return; }
+  if (COARSE) {
+    // Phones: no 30-frames-a-second loop unless lyrics are scrolling or a live meter is on screen.
+    const np = $('#np'), open = np.classList.contains('open');
+    const live = (open && state.npPane === 'lyrics' && state.lyrics?.synced && !player.paused)
+      || ((state.route === 'sound' || $('#spk-hud.on')) && state.mode !== 'full' && !player.paused);
+    if (!live) { if (!player.paused) tick(false); setTimeout(() => requestAnimationFrame(loop), 500); return; }
+    requestAnimationFrame(loop);
+    if (now - lastFrame < 48) return;
+  } else requestAnimationFrame(loop);
   lastFrame = now;
   frame++;
   if (!player.paused) tick(false);
@@ -2075,7 +2086,7 @@ function loop(now = 0) {
   if (!npOpen && !meterEl) return;
   if (S.perf === 'smooth' && frame % 2) return;
   const spec = state.mode === 'full' ? null : engine.spectrum();
-  if (npOpen) {
+  if (npOpen && !(COARSE && !spec)) {
     const c = $('#np-viz'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
     if (w) {
       if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }

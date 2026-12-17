@@ -1040,3 +1040,22 @@ html.ios-tall, html.ios-tall body { height: var(--app-h); }
 html.ios-tall #app, html.ios-tall .np, html.ios-tall #intro, html.ios-tall .sheet-wrap, html.ios-tall .ios-sheet,
 html.ios-tall .drop-zone, html.ios-tall .gs-scrim { bottom: auto; height: var(--app-h); }
 html.ios-tall .np-body { padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
+
+/* =========================================================
+   v4.5 — PHONES: cool and battery-friendly
+   Nothing moves unless it means something: no endless background animations,
+   one slow light behind Now Playing, no live meters for full songs, lighter glass.
+   ========================================================= */
+html.phone .orb, html.phone .wp-photo, html.phone .orbit, html.phone .floaty, html.phone .hero-logo, html.phone .skeleton { animation: none !important; }
+html.phone .orb { will-change: auto; }
+html.phone .np-blob.b2, html.phone .np-blob.b3 { display: none; }
+html.phone .np-blob.b1 { animation-duration: 90s; }
+html.phone body:not(.is-playing) .np-blob { animation-play-state: paused; }
+html.phone { --lg-blur: 12px; }
+html.phone .card, html.phone .sheet { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.phone .sheet { background: rgba(28,28,32,.96); }
+html.phone .ios-sheet.on, html.phone .gs-scrim, html.phone .drop-zone, html.phone .vr-badge, html.phone .genre::after { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.phone .trk, html.phone .q-step { animation: none; }
+html.phone body.full-song #np-viz { display: none; }
+html.phone body.full-song .np-quick [data-fx] { display: none; }
+html.phone .lab.locked { opacity: .42; pointer-events: none; filter: grayscale(.6); }
