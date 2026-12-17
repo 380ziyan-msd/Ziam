@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.5.0';
+const VERSION = '4.5.1';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -2046,7 +2046,9 @@ function setPane(p) {
   placeYT(); setTimeout(placeYT, 700);
 }
 let idleTimer;
-function poke() { const np = $('#np'); np.classList.remove('idle'); clearTimeout(idleTimer); if (np.classList.contains('immersive')) idleTimer = setTimeout(() => np.classList.add('idle'), 3000); }
+function poke() { const np = $('#np'); np.classList.remove('idle'); clearTimeout(idleTimer); if (np.classList.contains('immersive') && !COARSE) idleTimer = setTimeout(() => np.classList.add('idle'), 3000); }
+// Phones: any touch in full screen brings the controls back (the buttons never stay hidden).
+document.addEventListener('pointerdown', () => { if (document.querySelector('#np.immersive')) poke(); }, { capture: true, passive: true });
 function enterImmersive() {
   const np = $('#np');
   if (!np.classList.contains('open')) openNP();
