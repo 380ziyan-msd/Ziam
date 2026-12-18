@@ -1132,3 +1132,28 @@ html.phone .np-quick .chip { flex: none; }
 #np .np-quick .chip.on { background: var(--neon); color: #000; }
 html.phone .np-left { min-width: 0; max-width: 100%; }
 html.phone .np-quick { width: calc(100% + 44px); max-width: calc(100vw); align-self: center; }
+
+/* v4.8 — the colour wash drifts all over the screen (not in circles) and is softer while playing */
+@keyframes blobWander {
+  0%   { transform: translate(0, 0) scale(1); }
+  20%  { transform: translate(38vw, 22vh) scale(1.15); }
+  40%  { transform: translate(-12vw, 48vh) scale(.95); }
+  60%  { transform: translate(30vw, 70vh) scale(1.1); }
+  80%  { transform: translate(-18vw, 26vh) scale(1.05); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes blobWander2 {
+  0%   { transform: translate(0, 0) scale(1.1); }
+  25%  { transform: translate(-34vw, -30vh) scale(1); }
+  50%  { transform: translate(-10vw, -62vh) scale(1.2); }
+  75%  { transform: translate(-40vw, -12vh) scale(1.05); }
+  100% { transform: translate(0, 0) scale(1.1); }
+}
+.np-blob.b1 { animation: blobWander 40s ease-in-out infinite; }
+.np-blob.b2 { animation: blobWander2 46s ease-in-out infinite; }
+.np-blob.b3 { animation: blobWander 34s ease-in-out infinite reverse; }
+html.phone .np-blob.b1 { animation-duration: 36s; }
+html.phone .np-blob.b2 { display: block; animation-duration: 44s; opacity: .6; }
+.np-blob { transition: filter 1.2s ease; }
+body.is-playing .np-veil { background: linear-gradient(to bottom, rgba(0,0,0,.28), rgba(0,0,0,.58)); }
+@media (pointer: fine) { body.is-playing .np-bg { filter: blur(40px); } }

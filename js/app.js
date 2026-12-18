@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.7.0';
+const VERSION = '4.8.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -1855,9 +1855,9 @@ function blurredArt(url) {
     const img = new Image(); img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
-        const c = document.createElement('canvas'); c.width = c.height = 40;
-        const x = c.getContext('2d'); x.filter = 'blur(6px) saturate(1.8)';
-        x.drawImage(img, -10, -10, 60, 60);
+        const c = document.createElement('canvas'); c.width = c.height = 18; // tinier = softer when scaled up
+        const x = c.getContext('2d'); x.filter = 'blur(3px) saturate(1.8)';
+        x.drawImage(img, -5, -5, 28, 28);
         res(c.toDataURL('image/jpeg', 0.85));
       } catch { res(url); }
     };

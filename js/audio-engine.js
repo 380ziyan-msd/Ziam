@@ -346,7 +346,8 @@ export class AudioEngine extends EventTarget {
     this.bassF.frequency.setTargetAtTime(hp ? 85 : 125, t, 0.03);
     this.kickF.frequency.setTargetAtTime(hp ? 100 : 115, t, 0.03);
     this.kickF.Q.value = hp ? 0.8 : 1.1;
-    set(this.bassF.gain, b > 0 ? b * (hp ? 0.9 : 0.5) : b);
+    const SIG = 3; // Ziam signature: +3 dB of warm low end on every song, before any setting is touched
+    set(this.bassF.gain, (b > 0 ? b * (hp ? 0.9 : 0.5) : b) + SIG);
     set(this.kickF.gain, b > 0 ? b * (hp ? 0.3 : 0.6) : b * 0.3);
     set(this.subF.gain, sb);
     set(this.punchF.gain, sb * 0.5);
@@ -354,7 +355,7 @@ export class AudioEngine extends EventTarget {
     // headroom for the boosted lows, then a slow "glue" compressor brings the loudness back —
     // so the bass gets bigger instead of the limiter squashing the whole song
     const lowPeak = hp ? bp * 1.0 + sb * 1.15 : bp * 0.85;
-    const head = lowPeak * 0.8;
+    const head = lowPeak * 0.8 + SIG * 0.6;
     set(this.pre.gain, dbToGain((on ? s.preamp : 0) - head));
     this._head = head;
     set(this.loud.gain, on ? Math.max(1, Math.min(3, s.boost || 1)) : 1);
