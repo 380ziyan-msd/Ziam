@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.5.2';
+const VERSION = '4.6.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -488,9 +488,7 @@ function viewHome() {
       <button class="hero-search lg" data-home="search">${I.search} Search songs, artists, albums…</button>
     </div>
     <div class="hero-3d">
-      <div class="orbit"></div><div class="orbit b"></div>
-      <div class="hero-logo" data-tilt="22"><img src="icons/icon-512.png" alt="Ziam" /><div class="glare"></div></div>
-      <div class="floaty f1 lg">${I.note}</div><div class="floaty f2 lg">${I.wave}</div><div class="floaty f3 lg">${I.headphones}</div>
+      <div class="hero-logo"><img src="icons/icon-512.png" alt="Ziam" /></div>
     </div>
   </section>
 
@@ -1824,9 +1822,13 @@ async function toggle() {
 function toggleShuffle() {
   state.shuffle = !state.shuffle;
   if (state.shuffle && state.queue.length > 1) { const cur = state.queue[state.qi]; state.queue = [cur, ...shuffled(state.queue.filter((_, i) => i !== state.qi))]; state.qi = 0; }
-  syncModeButtons(); renderQueue(); toast(state.shuffle ? 'Shuffle on' : 'Shuffle off', 1300);
+  syncModeButtons(); popBtn('shuffle'); renderQueue(); toast(state.shuffle ? 'Shuffle on' : 'Shuffle off', 1300);
 }
-function cycleRepeat() { state.repeat = { off: 'all', all: 'one', one: 'off' }[state.repeat]; syncModeButtons(); toast({ off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' }[state.repeat], 1300); }
+function cycleRepeat() { state.repeat = { off: 'all', all: 'one', one: 'off' }[state.repeat]; syncModeButtons(); popBtn('repeat'); toast({ off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' }[state.repeat], 1300); }
+/** A little bounce on the shuffle / repeat button, so you see it change. */
+function popBtn(act) {
+  $$(`[data-act="${act}"]`).forEach((b) => { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); b.addEventListener('animationend', () => b.classList.remove('pop'), { once: true }); });
+}
 function syncModeButtons() {
   $$('[data-act="shuffle"]').forEach((b) => b.classList.toggle('on', state.shuffle));
   $$('[data-act="repeat"]').forEach((b) => { b.classList.toggle('on', state.repeat !== 'off'); b.classList.toggle('rep-one', state.repeat === 'one'); });

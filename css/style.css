@@ -1067,3 +1067,27 @@ html.phone .lab.locked { opacity: .42; pointer-events: none; filter: grayscale(.
 }
 /* iPhone: the system decides the volume of full songs (side buttons), so no slider that does nothing */
 html.ios body.full-song .np-vol { display: none; }
+
+/* =========================================================
+   v4.6 — simpler home logo, plain playback buttons
+   ========================================================= */
+.hero-3d { transform-style: flat; }
+.hero-3d .orbit, .hero-3d .floaty { display: none; }
+.hero-logo { width: 300px; height: 300px; border-radius: 0; box-shadow: none; animation: none; transform: none; mix-blend-mode: screen; }
+.hero-logo img { border-radius: 0; -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
+@media (max-width: 760px) { .hero-3d { height: 280px; } .hero-logo { width: 280px; height: 280px; } }
+
+/* Now Playing transport: just the symbols, nothing behind them */
+.np-ctrls .icon-btn, .np-ctrls .icon-btn.lg { background: none !important; box-shadow: none !important; border: 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: transform .25s var(--spring), color .25s, opacity .25s; }
+.np-ctrls .icon-btn::before, .np-ctrls .icon-btn::after { display: none !important; }
+.np-ctrls .icon-btn:active { transform: scale(.86); }
+.np-ctrls .icon-btn.xl svg { width: 52px; height: 52px; }
+.np-ctrls .icon-btn.lgx svg { width: 34px; height: 34px; }
+.np-ctrls [data-act="shuffle"] svg, .np-ctrls [data-act="repeat"] svg { width: 24px; height: 24px; }
+.np-ctrls [data-act="shuffle"], .np-ctrls [data-act="repeat"] { opacity: .55; position: relative; }
+.np-ctrls [data-act="shuffle"].on, .np-ctrls [data-act="repeat"].on { opacity: 1; color: var(--accent); }
+.np-ctrls [data-act="shuffle"].on { background: radial-gradient(circle at 50% 88%, var(--accent) 0 2.5px, transparent 3px) !important; }
+.np-ctrls [data-act="repeat"].on { background: radial-gradient(circle at 50% 88%, var(--accent) 0 2.5px, transparent 3px) !important; }
+.np-ctrls .icon-btn.pop { animation: modePop .5s var(--spring); }
+@keyframes modePop { 0% { transform: scale(1); } 35% { transform: scale(1.35) rotate(-8deg); } 70% { transform: scale(.92) rotate(3deg); } 100% { transform: scale(1); } }
