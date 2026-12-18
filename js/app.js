@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.5.1';
+const VERSION = '4.5.2';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -21,6 +21,7 @@ const AND_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Zi
 const IN_AND_APP = /ZiamAndroid/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'android';
 const ON_ANDROID = /Android/.test(navigator.userAgent);
 const ON_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (ON_IOS) document.documentElement.classList.add('ios');
 const IS_STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 /** iPhone home-screen app: iOS can report a viewport shorter than the screen, leaving a black band at the bottom.
  *  The app always fills the whole screen there, so size it to the screen itself. */

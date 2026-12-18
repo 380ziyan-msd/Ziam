@@ -1059,3 +1059,11 @@ html.phone .trk, html.phone .q-step { animation: none; }
 html.phone body.full-song #np-viz { display: none; }
 html.phone body.full-song .np-quick [data-fx] { display: none; }
 html.phone .lab.locked { opacity: .42; pointer-events: none; filter: grayscale(.6); }
+
+/* v4.5.2 — colour rows wrap on narrow screens, so every colour can be reached */
+@media (max-width: 760px) {
+  .set-row .ctl:has(.swatches) { flex: 1 1 100%; min-width: 0; }
+  .set-row .swatches { justify-content: flex-start; width: 100%; }
+}
+/* iPhone: the system decides the volume of full songs (side buttons), so no slider that does nothing */
+html.ios body.full-song .np-vol { display: none; }
