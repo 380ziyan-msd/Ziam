@@ -3,6 +3,7 @@ import { db } from './db.js';
 import { readTags, guessFromName, audioDuration } from './id3.js';
 import { AudioEngine, EQ_FREQS, EQ_PRESETS, DEFAULT_SOUND, FX_PRESETS, QUALITY, HP_PRESETS } from './audio-engine.js';
 import { findFull, findMore, forgetFull, YTPlayer, searchYT, prefetchFull } from './full.js';
+import { IN_APP, NativePlayer, nativeCmd } from './native.js';
 import { setSfx, unlockSfx, sfxLogo, sfxDive, sfxShine, sfxEnter } from './sfx.js';
 import { SERVICES, parseLink, linkInfo, fullSongLinks, COUNTRY, searchSongs, searchArtists, searchAll, artistArt, artistPage, albumPage, topCharts, cachedCharts, sized, songKey, quickSongs, quickArtists, viralPool, cachedViral, searchViral, recommendFor, readPlaylist, coverFor } from './sources.js';
 import { setLang, defaultLang, getLang, tr } from './i18n.js';
@@ -168,9 +169,12 @@ const saveSound = () => store('ziam.sound', engine.s);
 const engine = new AudioEngine();
 engine.apply(load('ziam.sound', DEFAULT_SOUND));
 const yt = new YTPlayer(document.getElementById('yt-frame'));
+// Inside the Ziam iPhone app, full songs are played by the iPhone itself (Apple Music)
+const nat = IN_APP ? new NativePlayer() : null;
+if (IN_APP) document.documentElement.classList.add('in-app');
 /** One player for the app: the Sound Lab engine (previews, files) or YouTube (full songs). */
 const player = new (class extends EventTarget {
-  get src() { return state.mode === 'full' ? yt : engine; }
+  get src() { return state.mode === 'full' ? (nat || yt) : engine; }
   get paused() { return this.src.paused; }
   get currentTime() { return this.src.currentTime; }
   set currentTime(v) { this.src.currentTime = v; }
@@ -189,8 +193,8 @@ window.__ziamFXStatus = (st) => {
   window.dispatchEvent(new Event('ziamfx'));
 };
 for (const ev of ['play', 'pause', 'ended']) player.addEventListener(ev, () => { engine.nativePlaying = ev === 'play'; engine.syncNative(); });
-for (const src of [engine, yt]) for (const ev of ['play', 'pause', 'ended', 'loadedmetadata', 'error', 'waiting']) {
-  src.addEventListener(ev, () => { if ((state.mode === 'full') === (src === yt)) player.dispatchEvent(new Event(ev)); });
+for (const src of [engine, nat || yt]) for (const ev of ['play', 'pause', 'ended', 'loadedmetadata', 'error', 'waiting']) {
+  src.addEventListener(ev, () => { if ((state.mode === 'full') === (src !== engine)) player.dispatchEvent(new Event(ev)); });
 }
 
 const state = {
@@ -1203,6 +1207,7 @@ function showHud() {
 }
 /** The YouTube player's audio can't be processed — say so plainly where it matters. */
 function fxLockHTML() {
+  if (IN_APP && state.mode === 'full' && state.current) return `<div class="fx-lock lg-panel reveal"><div class="fx-lock-ico">🎧</div><div><b>${tr('Apple Music songs use your iPhone’s sound')}</b><small>${tr('Apple doesn’t let any app reshape Apple Music songs. For more bass: iPhone Settings › Apps › Music › EQ › Bass Booster. For the best quality: Settings › Apps › Music › Audio Quality › Lossless. Everything here works on Viral sounds and your own files.')}</small></div></div>`;
   if (!COARSE || HAS_NATIVE_FX || state.mode !== 'full' || !state.current) return '';
   return `<div class="fx-lock lg-panel reveal"><div class="fx-lock-ico">🔒</div><div><b>Full songs can’t be reshaped on iPhone</b><small>On iPhone, YouTube plays full songs in its own sealed player: Safari doesn’t let any website change their bass, equalizer or volume. Every setting here works on Viral sounds and your own files.</small></div></div>`;
   // eslint-disable-next-line no-unreachable
@@ -1671,6 +1676,7 @@ async function playFx(t, tok, autoplay) {
   } catch (e) { console.warn(e); toast('Could not play this song'); }
 }
 async function playFullVersion(t, tok, autoplay) {
+  if (nat) return nat.load(state.queue, state.qi, { autoplay });
   // Some labels block their uploads outside YouTube (error 150): try the song's other official uploads.
   const tried = new Set();
   let ids = t.kind === 'yt' ? [t.ytId] : [];
@@ -1693,7 +1699,7 @@ async function playCurrent(autoplay = true) {
   const t = state.queue[state.qi]; if (!t) return;
   const tok = ++loadToken;
   state.current = t; t._corsFailed = false;
-  engine.pauseAll(); yt.stop();
+  engine.pauseAll(); yt.stop(); if (nat && !wantsFull(t)) nat.stop();
   $('#yt-box').classList.remove('tap');
   state.mode = wantsFull(t) ? 'full' : 'fx';
   document.body.classList.add('loading-track');
@@ -1760,7 +1766,7 @@ function placeYT() {
   cancelAnimationFrame(placeRaf);
   placeRaf = requestAnimationFrame(() => {
     const box = $('#yt-box'), np = $('#np');
-    const on = state.mode === 'full' && !!state.current;
+    const on = state.mode === 'full' && !!state.current && !nat;
     box.classList.toggle('on', on);
     if (!on) return;
     const wrap = $('#np-art-wrap');
@@ -2225,6 +2231,32 @@ $('#np-route').addEventListener('click', async () => {
   } catch {}
 });
 $$('#np-foot [data-pane]').forEach((b) => b.addEventListener('click', () => setPane(state.npPane === b.dataset.pane ? 'none' : b.dataset.pane)));
+/* iPhone app: follow what the iPhone plays, even when you skip from the lock screen */
+if (nat) {
+  nat.addEventListener('track', (e) => {
+    const qi = nat._base + e.offset, t = state.queue[qi];
+    if (!t || qi === state.qi) return;
+    state.qi = qi; state.current = t; ++loadToken;
+    state.lyricsFor = null; updateNowPlaying(); addRecent(t); loadLyrics(t); renderQueue(); markPlaying(); updateBadge();
+  });
+  const ROUTE_ICONS = {
+    airpods: '<path d="M7 4a3 3 0 0 0-3 3v1a3 3 0 0 0 2 2.8V19a1.5 1.5 0 0 0 3 0V7a3 3 0 0 0-2-3zM17 4a3 3 0 0 1 3 3v1a3 3 0 0 1-2 2.8V19a1.5 1.5 0 0 1-3 0V7a3 3 0 0 1 2-3z"/>',
+    car: '<path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/>',
+    speaker: '<rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="6.5" r="1"/>',
+    headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="5" height="7" rx="2"/><rect x="16.5" y="14" width="5" height="7" rx="2"/>',
+    phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 18.5h3"/>',
+    tv: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/>',
+  };
+  nat.addEventListener('route', (e) => {
+    const b = $('#np-route'); b.hidden = false;
+    b.querySelector('svg').innerHTML = ROUTE_ICONS[e.kind] || ROUTE_ICONS.speaker;
+    b.querySelector('span').textContent = e.name || 'iPhone';
+  });
+  nat.addEventListener('needsSubscription', () => toast('Apple Music is needed to play full songs', 3600));
+  $('#np-route').hidden = false;
+  $('#np-route').addEventListener('click', (e) => { e.stopImmediatePropagation(); nativeCmd({ cmd: 'routePicker' }); }, true);
+  nativeCmd({ cmd: 'hello' });
+}
 $('#np-full').addEventListener('click', () => ($('#np.immersive') ? exitImmersive() : enterImmersive()));
 $('#np-full-exit').addEventListener('click', exitImmersive);
 $('#np-open-lab').addEventListener('click', closeNP);

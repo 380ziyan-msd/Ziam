@@ -6,11 +6,12 @@ struct ZiamApp: App {
     @StateObject private var model = AppModel()
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(model)
-                .environmentObject(NowPlaying.shared)
+            // Your Ziam design, with the iPhone playing the music (see WebShell.swift)
+            WebRoot()
+                .ignoresSafeArea()
+                .background(Color.black)
                 .preferredColorScheme(.dark)
-                .tint(.zAccent)
+                .statusBarHidden(false)
         }
     }
 }

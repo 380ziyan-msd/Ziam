@@ -206,7 +206,7 @@ enum Store {
         return songs
     }
 
-    private static func match(title: String, artist: String) async -> ZTrack? {
+    static func match(title: String, artist: String) async -> ZTrack? {
         let rows = await itunes("search", ["term": "\(artist) \(title)", "media": "music", "entity": "song", "limit": "5"])
         let songs = rows.compactMap(track)
         let a = fold(artist), t = fold(title)

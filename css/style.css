@@ -1163,3 +1163,8 @@ body.is-playing .np-veil { background: linear-gradient(to bottom, rgba(0,0,0,.28
 /* Apple-style rounded play / pause / skip shapes */
 [data-act="toggle"] svg.fill path, [data-act="prev"] svg.fill path, [data-act="next"] svg.fill path,
 #mini svg.fill path, .np-full-bar svg.fill path { stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Ziam iPhone app: the iPhone plays full songs, so no YouTube box or video switch */
+html.in-app #yt-box { display: none !important; }
+html.in-app #np-view { display: none !important; }
+html.in-app .np-route span { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
