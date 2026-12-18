@@ -1157,3 +1157,9 @@ html.phone .np-blob.b2 { display: block; animation-duration: 44s; opacity: .6; }
 .np-blob { transition: filter 1.2s ease; }
 body.is-playing .np-veil { background: linear-gradient(to bottom, rgba(0,0,0,.28), rgba(0,0,0,.58)); }
 @media (pointer: fine) { body.is-playing .np-bg { filter: blur(40px); } }
+
+/* v4.8.1 — black at the bottom fading up into the album colour, like before */
+.np-veil, body.is-playing .np-veil { background: linear-gradient(to bottom, rgba(0,0,0,.2) 0%, rgba(0,0,0,.35) 38%, rgba(0,0,0,.82) 62%, #000 80%); }
+/* Apple-style rounded play / pause / skip shapes */
+[data-act="toggle"] svg.fill path, [data-act="prev"] svg.fill path, [data-act="next"] svg.fill path,
+#mini svg.fill path, .np-full-bar svg.fill path { stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
