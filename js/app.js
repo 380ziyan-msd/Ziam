@@ -9,7 +9,7 @@ import { setLang, defaultLang, getLang, tr } from './i18n.js';
 import { parseLRC, isSynced, fetchLyrics } from './lyrics.js';
 import { speakerMapHTML, SpeakerMaps, focusFor, defaultDevice } from './speakers.js';
 
-const VERSION = '4.6.0';
+const VERSION = '4.7.0';
 const MAC_DL = 'https://github.com/380ziyan-msd/Ziam/releases/latest/download/Ziam-mac.zip';
 const IN_MAC_APP = /ZiamMac/.test(navigator.userAgent) || new URLSearchParams(location.search).get('app') === 'mac';
 const ON_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -2049,7 +2049,7 @@ function setPane(p) {
   placeYT(); setTimeout(placeYT, 700);
 }
 let idleTimer;
-function poke() { const np = $('#np'); np.classList.remove('idle'); clearTimeout(idleTimer); if (np.classList.contains('immersive') && !COARSE) idleTimer = setTimeout(() => np.classList.add('idle'), 3000); }
+function poke() { const np = $('#np'); np.classList.remove('idle'); clearTimeout(idleTimer); if (np.classList.contains('immersive')) idleTimer = setTimeout(() => np.classList.add('idle'), COARSE ? 3500 : 3000); }
 // Phones: any touch in full screen brings the controls back (the buttons never stay hidden).
 document.addEventListener('pointerdown', () => { if (document.querySelector('#np.immersive')) poke(); }, { capture: true, passive: true });
 function enterImmersive() {
@@ -2214,6 +2214,17 @@ $('#sheet-wrap').addEventListener('click', (e) => { if (e.target.id === 'sheet-w
 $('#mini-open').addEventListener('click', () => openNP());
 $('#np-close').addEventListener('click', closeNP);
 $('#np-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { if ($('#np.immersive')) exitImmersive(); setPane(b.dataset.pane); } });
+/* Bottom row: audio output (AirPods, car, speaker... via the system picker), lyrics, up next */
+const routeEl = (() => { const a = new Audio(); a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'allow'); return a; })();
+const canPickRoute = typeof routeEl.webkitShowPlaybackTargetPicker === 'function' || typeof navigator.mediaDevices?.selectAudioOutput === 'function';
+$('#np-route').hidden = !canPickRoute;
+$('#np-route').addEventListener('click', async () => {
+  try {
+    if (typeof routeEl.webkitShowPlaybackTargetPicker === 'function') routeEl.webkitShowPlaybackTargetPicker();
+    else { const d = await navigator.mediaDevices.selectAudioOutput(); if (d?.label) $('#np-route span').textContent = d.label; }
+  } catch {}
+});
+$$('#np-foot [data-pane]').forEach((b) => b.addEventListener('click', () => setPane(state.npPane === b.dataset.pane ? 'none' : b.dataset.pane)));
 $('#np-full').addEventListener('click', () => ($('#np.immersive') ? exitImmersive() : enterImmersive()));
 $('#np-full-exit').addEventListener('click', exitImmersive);
 $('#np-open-lab').addEventListener('click', closeNP);

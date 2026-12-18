@@ -13,6 +13,7 @@ struct NowPlayingView: View {
     @State private var scrub: Double?
     @State private var showSound = false
     @StateObject private var backdrop = Backdrop()
+    @StateObject private var route = OutputRoute()
     @AppStorage("onlineLyrics") private var onlineLyrics = true
 
     var body: some View {
@@ -61,28 +62,43 @@ struct NowPlayingView: View {
                 }
 
                 HStack {
-                    ControlButton(icon: "shuffle", size: 20, on: np.shuffleOn) { np.toggleShuffle() }
+                    ControlButton(icon: "shuffle", size: 22, on: np.shuffleOn) { np.toggleShuffle() }
+                        .symbolEffect(.bounce.up, value: np.shuffleOn)
                     Spacer()
                     ControlButton(icon: "backward.fill", size: 30) { np.previous() }
                     Spacer()
                     Button { np.toggle() } label: {
-                        Image(systemName: np.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 34, weight: .bold))
-                            .frame(width: 84, height: 84).background(.ultraThinMaterial, in: Circle())
-                            .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 0.5))
+                        Image(systemName: np.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 46, weight: .bold))
+                            .frame(width: 84, height: 84)
                             .contentTransition(.symbolEffect(.replace))
                     }
                     Spacer()
                     ControlButton(icon: "forward.fill", size: 30) { np.next() }
                     Spacer()
-                    ControlButton(icon: np.repeatMode == .one ? "repeat.1" : "repeat", size: 20, on: np.repeatMode != .none) { np.cycleRepeat() }
+                    ControlButton(icon: np.repeatMode == .one ? "repeat.1" : "repeat", size: 22, on: np.repeatMode != .none) { np.cycleRepeat() }
+                        .symbolEffect(.bounce.down, value: np.repeatMode)
                 }
 
                 HStack(spacing: 10) {
                     Image(systemName: "speaker.fill").font(.caption).foregroundStyle(.white.opacity(0.6))
                     SystemVolume().frame(height: 30)
                     Image(systemName: "speaker.wave.3.fill").font(.caption).foregroundStyle(.white.opacity(0.6))
-                    AirPlayButton().frame(width: 34, height: 34)
                 }
+
+                // Where the sound is going (AirPods, car, speaker...) — tap to change. Lyrics and Up Next on the right.
+                HStack(spacing: 18) {
+                    ZStack(alignment: .leading) {
+                        Label(route.name, systemImage: route.icon)
+                            .font(.subheadline.weight(.semibold)).lineLimit(1)
+                            .foregroundStyle(backdrop.accent)
+                            .contentTransition(.symbolEffect(.replace))
+                        AirPlayButton().opacity(0.02)
+                    }
+                    Spacer()
+                    ControlButton(icon: "quote.bubble", size: 19, on: pane == .lyrics) { pane = pane == .lyrics ? .art : .lyrics }
+                    ControlButton(icon: "list.bullet", size: 19, on: pane == .queue) { pane = pane == .queue ? .art : .queue }
+                }
+                .frame(height: 40)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 10)
@@ -279,6 +295,13 @@ final class Backdrop: ObservableObject {
     @Published var image: UIImage?
     @Published var color: Color = .black
     private var last: URL?
+
+    /// The album's colour made bright enough to read on black.
+    var accent: Color {
+        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, al: CGFloat = 0
+        guard UIColor(color).getHue(&h, saturation: &sat, brightness: &b, alpha: &al), sat > 0.08 else { return .white }
+        return Color(hue: Double(h), saturation: Double(min(1, max(sat, 0.55))), brightness: 0.95)
+    }
     private static let ctx = CIContext()
 
     private var lastID: String?
@@ -340,5 +363,43 @@ struct BackdropView: View {
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.8), value: backdrop.image)
         .onAppear { turn = true }
+    }
+}
+
+/// The device the sound is playing on right now, with a matching icon.
+@MainActor
+final class OutputRoute: ObservableObject {
+    @Published var name = "iPhone"
+    @Published var icon = "iphone"
+    private var token: NSObjectProtocol?
+
+    init() {
+        update()
+        token = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.update() }
+        }
+    }
+    deinit { if let token { NotificationCenter.default.removeObserver(token) } }
+
+    func update() {
+        guard let out = AVAudioSession.sharedInstance().currentRoute.outputs.first else { name = "iPhone"; icon = "iphone"; return }
+        let n = out.portName, l = n.lowercased()
+        switch out.portType {
+        case .builtInSpeaker, .builtInReceiver: name = "iPhone"; icon = "iphone"
+        case .carAudio: name = n; icon = "car.fill"
+        case .HDMI: name = n; icon = "tv"
+        case .headphones: name = n; icon = "headphones"
+        case .airPlay:
+            name = n; icon = l.contains("homepod") ? "homepod.fill" : l.contains("tv") ? "appletv.fill" : "hifispeaker.fill"
+        case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP:
+            name = n
+            if l.contains("airpods max") { icon = "airpodsmax" }
+            else if l.contains("airpods pro") { icon = "airpodspro" }
+            else if l.contains("airpods") { icon = "airpods" }
+            else if l.contains("beats") { icon = "beats.headphones" }
+            else if l.contains("car") || l.contains("auto") || l.contains("voiture") { icon = "car.fill" }
+            else { icon = "hifispeaker.fill" }
+        default: name = n; icon = "speaker.wave.2.fill"
+        }
     }
 }

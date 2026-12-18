@@ -1089,5 +1089,46 @@ html.ios body.full-song .np-vol { display: none; }
 .np-ctrls [data-act="shuffle"].on, .np-ctrls [data-act="repeat"].on { opacity: 1; color: var(--accent); }
 .np-ctrls [data-act="shuffle"].on { background: radial-gradient(circle at 50% 88%, var(--accent) 0 2.5px, transparent 3px) !important; }
 .np-ctrls [data-act="repeat"].on { background: radial-gradient(circle at 50% 88%, var(--accent) 0 2.5px, transparent 3px) !important; }
-.np-ctrls .icon-btn.pop { animation: modePop .5s var(--spring); }
-@keyframes modePop { 0% { transform: scale(1); } 35% { transform: scale(1.35) rotate(-8deg); } 70% { transform: scale(.92) rotate(3deg); } 100% { transform: scale(1); } }
+
+/* =========================================================
+   v4.7 — moving arrows, album-coloured player, bottom row
+   ========================================================= */
+/* Shuffle: the two arrows flip across each other. Repeat: the arrows chase round. */
+.ico-shuffle g, .ico-repeat g { transform-box: fill-box; transform-origin: center; }
+.ico-repeat { transform-origin: center; }
+.np-ctrls [data-act="shuffle"].pop .sa { animation: shufA .65s var(--spring); }
+.np-ctrls [data-act="shuffle"].pop .sb { animation: shufB .65s var(--spring); }
+@keyframes shufA { 0% { transform: none; } 45% { transform: translate(-2px, 6px) scaleY(-1); } 100% { transform: none; } }
+@keyframes shufB { 0% { transform: none; } 45% { transform: translate(2px, -6px) scaleY(-1); } 100% { transform: none; } }
+.np-ctrls [data-act="repeat"].pop .ico-repeat { animation: repSpin .7s var(--spring); }
+@keyframes repSpin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.np-ctrls [data-act="repeat"].pop .ra { animation: repA .7s ease; }
+.np-ctrls [data-act="repeat"].pop .rb { animation: repB .7s ease; }
+@keyframes repA { 50% { transform: translateX(3px); } }
+@keyframes repB { 50% { transform: translateX(-3px); } }
+.np-ctrls .icon-btn.pop { animation: modeTap .45s var(--spring); }
+@keyframes modeTap { 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* Player takes the colour of the album, over black */
+#np .np-body, #np .np-head, #np .np-full-bar { --accent: var(--neon); }
+#np .np-quick .chip:not(.on), #np .np-head .icon-btn, #np .np-meta .icon-btn, #np .np-full-bar {
+  background-color: color-mix(in srgb, var(--neon) 16%, rgba(0,0,0,.35)); }
+
+/* Bottom row like a real player: output on the left, lyrics + up next on the right */
+.np-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; color: rgba(255,255,255,.62); }
+.np-foot-gap { flex: 1; }
+.np-route, .np-foot-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: 12px; color: inherit; font-size: 14px; font-weight: 600; transition: color .2s, transform .2s var(--spring); }
+.np-route[hidden] { display: none; }
+.np-route svg, .np-foot-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.np-route svg .fill { fill: currentColor; stroke: none; }
+.np-route { color: var(--neon); }
+.np-route:active, .np-foot-btn:active { transform: scale(.9); }
+.np.immersive .np-foot { display: none; }
+/* Phones: room for the bottom row — no empty visualiser gap, effect chips in one sliding row */
+html.phone #np-viz { display: none; }
+html.phone .np-quick { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -22px; padding: 2px 22px; }
+html.phone .np-quick::-webkit-scrollbar { display: none; }
+html.phone .np-quick .chip { flex: none; }
+#np .np-quick .chip.on { background: var(--neon); color: #000; }
+html.phone .np-left { min-width: 0; max-width: 100%; }
+html.phone .np-quick { width: calc(100% + 44px); max-width: calc(100vw); align-self: center; }
